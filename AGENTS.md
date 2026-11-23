@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Application architecture
+- Keep business domains in separate modules with shared identity, tenancy and authoritative data services; this prevents disconnected application records.
+- Route private screens through the managed authenticated layout and use authenticated server functions plus RLS; UI gates alone do not secure private data.
+- Store tenant role assignments separately from profiles and memberships; users must not be able to promote themselves by editing personal data.
+- Create organisations through one transactional database function and use composite tenant parent keys; partial onboarding and cross-tenant references must be impossible.
+- Key queries by active organisation and clear private caches before switching or signing out; stale tenant records must never remain visible.

@@ -1,0 +1,3 @@
+export function Brand({ compact = false }: { compact?: boolean }) {
+  return <div className="brand"><span className="brand-symbol" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M4 5h7l5 15 5-15h7L17 28h-3z" fill="currentColor"/><path d="m14 5 2 6 2-6z" className="brand-gold" /></svg></span><span><strong>vermaak<span className="brand-dot">.</span></strong>{!compact && <small>ENTERPRISE CLOUD</small>}</span></div>
+}
