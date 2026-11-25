@@ -28,7 +28,7 @@ export const getStructure = createServerFn({ method: 'GET' }).middleware([requir
 })
 export const createOrganisation = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(organisationSchema).handler(async ({ data, context }) => {
   const result = await context.supabase.rpc('create_organisation', { p_name: data.name, p_industry: data.industry, p_currency: data.currency })
-  if (result.error) throw new Error('Organisation could not be created. Please try again.')
+  if (result.error) { console.error('create_organisation failed', result.error); throw new Error('Organisation could not be created. Please try again.') }
   return result.data
 })
 export const addStructure = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(structureSchema).handler(async ({ data, context }) => {
