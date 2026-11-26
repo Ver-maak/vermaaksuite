@@ -8,4 +8,11 @@
 - [ ] Sprints 1.1–1.7: CRM → Books → Expense → Projects → Drive → Forms → Campaigns. Each depends on preceding acceptance.
 - [ ] Sprint 1.8: cross-application workflows, reconciliation, performance, security and production review.
 
-Only Sprint 0.1 is the current delivery. Later sprints are intentionally gated; no business-application dashboards are simulated.
+Current delivery extends the foundation into team administration; no business-application dashboards are simulated.
+
+## Requested team and organisation updates
+- [ ] Organisation-scoped configurable roles and protected team administration.
+- [ ] Recipient-bound invitations, acceptance and revocation.
+- [ ] Organisation KYC details with draft saving and truthful self-declaration status.
+- [ ] All seven applications visible as coming soon.
+- [ ] Signed-in acceptance flow, tenant isolation and permission tests.

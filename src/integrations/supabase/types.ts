@@ -177,26 +177,167 @@ export type Database = {
           membership_id: string
           organisation_id: string
           role: string
+          role_definition_id: string | null
         }
         Insert: {
           id?: string
           membership_id: string
           organisation_id: string
           role: string
+          role_definition_id?: string | null
         }
         Update: {
           id?: string
           membership_id?: string
           organisation_id?: string
           role?: string
+          role_definition_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "membership_role_definition_tenant_fk"
+            columns: ["organisation_id", "role_definition_id"]
+            isOneToOne: false
+            referencedRelation: "organisation_role_definitions"
+            referencedColumns: ["organisation_id", "id"]
+          },
           {
             foreignKeyName: "membership_roles_organisation_id_membership_id_fkey"
             columns: ["organisation_id", "membership_id"]
             isOneToOne: false
             referencedRelation: "organisation_memberships"
             referencedColumns: ["organisation_id", "id"]
+          },
+        ]
+      }
+      organisation_invitations: {
+        Row: {
+          accepted_by: string | null
+          created_at: string
+          email: string
+          expires_at: string
+          id: string
+          invited_by: string
+          organisation_id: string
+          organisation_name: string
+          role_definition_id: string
+          status: string
+        }
+        Insert: {
+          accepted_by?: string | null
+          created_at?: string
+          email: string
+          expires_at?: string
+          id?: string
+          invited_by: string
+          organisation_id: string
+          organisation_name: string
+          role_definition_id: string
+          status?: string
+        }
+        Update: {
+          accepted_by?: string | null
+          created_at?: string
+          email?: string
+          expires_at?: string
+          id?: string
+          invited_by?: string
+          organisation_id?: string
+          organisation_name?: string
+          role_definition_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organisation_invitations_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "organisation_invitations_organisation_id_role_definition_i_fkey"
+            columns: ["organisation_id", "role_definition_id"]
+            isOneToOne: false
+            referencedRelation: "organisation_role_definitions"
+            referencedColumns: ["organisation_id", "id"]
+          },
+        ]
+      }
+      organisation_kyc: {
+        Row: {
+          beneficial_owners: string
+          business_description: string
+          business_type: string
+          city: string
+          contact_email: string
+          contact_name: string
+          contact_phone: string
+          country: string
+          declaration_status: string
+          declared_at: string | null
+          declared_by: string | null
+          incorporation_date: string | null
+          legal_name: string
+          organisation_id: string
+          registered_address: string
+          registration_number: string
+          tax_id: string
+          trading_name: string
+          updated_at: string
+          website: string
+        }
+        Insert: {
+          beneficial_owners?: string
+          business_description?: string
+          business_type?: string
+          city?: string
+          contact_email?: string
+          contact_name?: string
+          contact_phone?: string
+          country?: string
+          declaration_status?: string
+          declared_at?: string | null
+          declared_by?: string | null
+          incorporation_date?: string | null
+          legal_name?: string
+          organisation_id: string
+          registered_address?: string
+          registration_number?: string
+          tax_id?: string
+          trading_name?: string
+          updated_at?: string
+          website?: string
+        }
+        Update: {
+          beneficial_owners?: string
+          business_description?: string
+          business_type?: string
+          city?: string
+          contact_email?: string
+          contact_name?: string
+          contact_phone?: string
+          country?: string
+          declaration_status?: string
+          declared_at?: string | null
+          declared_by?: string | null
+          incorporation_date?: string | null
+          legal_name?: string
+          organisation_id?: string
+          registered_address?: string
+          registration_number?: string
+          tax_id?: string
+          trading_name?: string
+          updated_at?: string
+          website?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organisation_kyc_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: true
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -235,6 +376,38 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organisation_role_definitions: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          organisation_id: string
+          permissions: string[]
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          organisation_id: string
+          permissions?: string[]
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          organisation_id?: string
+          permissions?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organisation_role_definitions_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
             referencedColumns: ["id"]
           },
         ]
@@ -333,7 +506,48 @@ export type Database = {
         Args: { p_currency?: string; p_industry?: string; p_name: string }
         Returns: string
       }
+      create_team_invitation: {
+        Args: { p_email: string; p_org: string; p_role: string }
+        Returns: string
+      }
+      get_organisation_team: { Args: { p_org: string }; Returns: Json }
+      get_received_invitations: { Args: never; Returns: Json }
+      has_organisation_permission: {
+        Args: { org: string; permission: string }
+        Returns: boolean
+      }
       is_active_member: { Args: { org: string }; Returns: boolean }
+      is_organisation_owner: { Args: { org: string }; Returns: boolean }
+      respond_team_invitation: {
+        Args: { p_accept: boolean; p_invite: string }
+        Returns: string
+      }
+      revoke_team_invitation: {
+        Args: { p_invite: string; p_org: string }
+        Returns: undefined
+      }
+      save_organisation_kyc: {
+        Args: { p_declare: boolean; p_details: Json; p_org: string }
+        Returns: undefined
+      }
+      save_organisation_role: {
+        Args: {
+          p_id: string
+          p_name: string
+          p_org: string
+          p_permissions: string[]
+        }
+        Returns: string
+      }
+      update_team_member: {
+        Args: {
+          p_active: boolean
+          p_member: string
+          p_org: string
+          p_role: string
+        }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never

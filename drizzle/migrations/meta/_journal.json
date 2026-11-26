@@ -15,6 +15,13 @@
       "when": 1795609022323,
       "tag": "0001_fix_structure_audit_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795705689666,
+      "tag": "0002_organisation_team_roles_and_kyc",
+      "breakpoints": true
     }
   ]
 }
