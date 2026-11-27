@@ -506,6 +506,10 @@ export type Database = {
         Args: { p_currency?: string; p_industry?: string; p_name: string }
         Returns: string
       }
+      create_organisation_role: {
+        Args: { p_name: string; p_org: string; p_permissions: string[] }
+        Returns: string
+      }
       create_team_invitation: {
         Args: { p_email: string; p_org: string; p_role: string }
         Returns: string

@@ -6,8 +6,8 @@ import { organisationSchema, profileSchema, structureSchema } from './platform'
 export const getIdentity = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const [profile, memberships, organisations] = await Promise.all([
     context.supabase.from('profiles').select('*').eq('id', context.userId).single(),
-    context.supabase.from('organisation_memberships').select('*, membership_roles(role)').eq('user_id', context.userId).eq('status', 'active'),
-    context.supabase.from('organisations').select('*').order('created_at'),
+    context.supabase.from('organisation_memberships').select('*, membership_roles(role, organisation_role_definitions(name))').eq('user_id', context.userId).eq('status', 'active').limit(200),
+    context.supabase.from('organisations').select('*').order('created_at').limit(200),
   ])
   if (profile.error || memberships.error || organisations.error) throw new Error('Unable to load your workspace. Please try again.')
   return { profile: profile.data, memberships: memberships.data, organisations: organisations.data }
@@ -33,7 +33,7 @@ export const createOrganisation = createServerFn({ method: 'POST' }).middleware(
 })
 export const addStructure = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(structureSchema).handler(async ({ data, context }) => {
   const { data: allowed } = await context.supabase.rpc('can_manage_organisation', { org: data.organisationId })
-  if (!allowed) throw new Error('Only an organisation owner or administrator can change its structure.')
+  if (!allowed) throw new Error('You need structure management permission in this organisation.')
   const common = { organisation_id: data.organisationId, name: data.name }
   const result = data.kind === 'entity' ? await context.supabase.from('legal_entities').insert({ ...common, functional_currency: data.currency }) : data.kind === 'branch' && data.parentId ? await context.supabase.from('branches').insert({ ...common, legal_entity_id: data.parentId, location: data.location }) : await context.supabase.from('departments').insert({ ...common, branch_id: data.parentId ?? null })
   if (result.error) throw new Error('Record could not be saved. Check that its parent belongs to this organisation.')

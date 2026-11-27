@@ -9,7 +9,7 @@ import { ArrowRight, ShieldCheck, Eye, EyeOff, Mail, Users, ChartNoAxesCombined,
 import { passwordSchema } from '@/lib/platform'
 
 const apps = [{ icon: Users, name: 'CRM' }, { icon: ChartNoAxesCombined, name: 'Campaigns' }, { icon: BookOpen, name: 'Books' }, { icon: Receipt, name: 'Expense' }, { icon: FolderKanban, name: 'Projects' }, { icon: Folder, name: 'Drive' }, { icon: FileInput, name: 'Forms' }]
-export function AuthScreen() {
+export function AuthScreen({ destination = '/workspace' }: { destination?: '/workspace' | '/team' }) {
   const navigate = useNavigate()
   const [mode, setMode] = useState<'signin' | 'signup' | 'forgot'>('signin')
   const [email, setEmail] = useState('')
@@ -19,7 +19,7 @@ export function AuthScreen() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  useEffect(() => { void supabase.auth.getUser().then(({ data }) => { if (data.user) void navigate({ to: '/workspace' }) }) }, [navigate])
+  useEffect(() => { void supabase.auth.getUser().then(({ data }) => { if (data.user) void navigate({ to: destination }) }) }, [navigate, destination])
   const changeMode = (next: typeof mode) => { setMode(next); setError(''); setNotice('') }
   async function submit(event: React.FormEvent) {
     event.preventDefault(); setError(''); setNotice(''); setBusy(true)
@@ -28,9 +28,9 @@ export function AuthScreen() {
         const checked = passwordSchema.safeParse(password)
         if (!checked.success) throw new Error(checked.error.issues[0]?.message ?? 'Choose a stronger password')
         if (name.trim().length < 2 || name.length > 120) throw new Error('Enter your full name (2–120 characters).')
-        const result = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin, data: { full_name: name.trim() } } })
+        const result = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: destination === '/team' ? `${window.location.origin}/invite` : window.location.origin, data: { full_name: name.trim() } } })
         if (result.error) throw result.error
-        if (result.data.session) await navigate({ to: '/workspace' })
+        if (result.data.session) await navigate({ to: destination })
         else setNotice('Check your email to confirm your account, then sign in.')
       } else if (mode === 'forgot') {
         const result = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` })
@@ -39,13 +39,13 @@ export function AuthScreen() {
       } else {
         const result = await supabase.auth.signInWithPassword({ email, password })
         if (result.error) throw result.error
-        await navigate({ to: '/workspace' })
+        await navigate({ to: destination })
       }
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to continue. Please try again.') } finally { setBusy(false) }
   }
   async function social(provider: 'google' | 'microsoft') {
     setError(''); setBusy(true)
-    try { const result = await lovable.auth.signInWithOAuth(provider, { redirect_uri: window.location.origin }); if (result.error) throw new Error(result.error.message); if (!result.redirected) await navigate({ to: '/workspace' }) } catch (cause) { setError(cause instanceof Error ? cause.message : 'Sign-in could not be completed.') } finally { setBusy(false) }
+    try { const result = await lovable.auth.signInWithOAuth(provider, { redirect_uri: destination === '/team' ? `${window.location.origin}/invite` : window.location.origin }); if (result.error) throw new Error(result.error.message); if (!result.redirected) await navigate({ to: destination }) } catch (cause) { setError(cause instanceof Error ? cause.message : 'Sign-in could not be completed.') } finally { setBusy(false) }
   }
   return <main className="auth-page">
     <section className="auth-brand-panel">

@@ -41,7 +41,7 @@ export function TeamPanel({ organisationId, userId }: { organisationId: string; 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['organisation', organisationId] })
   function open(value: typeof dialog) { setError(''); setDialog(value) }
   async function copyLink(id: string) {
-    try { await navigator.clipboard.writeText(`${window.location.origin}/team?invite=${id}`); toast.success('Invitation link copied') }
+    try { await navigator.clipboard.writeText(`${window.location.origin}/invite?invite=${id}`); toast.success('Invitation link copied') }
     catch { toast.error('Your browser could not copy the link. Please allow clipboard access.') }
   }
   async function accept(id: string, accepted: boolean) {

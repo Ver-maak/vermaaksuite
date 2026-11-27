@@ -35,3 +35,6 @@ use the editor.
 - Store tenant role assignments separately from profiles and memberships; users must not be able to promote themselves by editing personal data.
 - Create organisations through one transactional database function and use composite tenant parent keys; partial onboarding and cross-tenant references must be impossible.
 - Key queries by active organisation and clear private caches before switching or signing out; stale tenant records must never remain visible.
+- Keep role configuration owner-only and team mutations in tenant-locked database functions; recipient-confirmed invitations and permission-subset checks prevent privilege escalation.
+- Store private KYC separately from member-readable organisation details and label submissions as self-declared; business data collection must not imply independent verification.
+- Keep the application directory in one shared catalogue; unreleased domains must remain non-operational coming-soon entries.
