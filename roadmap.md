@@ -11,8 +11,9 @@
 Current delivery extends the foundation into team administration; no business-application dashboards are simulated.
 
 ## Requested team and organisation updates
-- [ ] Organisation-scoped configurable roles and protected team administration.
-- [ ] Recipient-bound invitations, acceptance and revocation.
-- [ ] Organisation KYC details with draft saving and truthful self-declaration status.
-- [ ] All seven applications visible as coming soon.
-- [ ] Signed-in acceptance flow, tenant isolation and permission tests.
+- [x] Organisation-scoped configurable roles and protected team administration.
+- [x] Recipient-bound link invitations, acceptance and revocation.
+- [x] Organisation KYC details with draft saving and truthful self-declaration status.
+- [x] All seven applications visible as coming soon.
+- [x] Signed-in acceptance flow, tenant isolation and permission tests (16 tests passed; owner and recipient UI verified).
+- [ ] Invitation email delivery — blocked until an owned sender domain is configured; secure links and invitation inbox work now.
