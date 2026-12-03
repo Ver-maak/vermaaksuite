@@ -15,6 +15,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as InviteRouteImport } from './routes/invite'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedApplicationsRouteImport } from './routes/_authenticated/applications'
+import { Route as AuthenticatedBooksRouteImport } from './routes/_authenticated/books'
 import { Route as AuthenticatedOrganisationRouteImport } from './routes/_authenticated/organisation'
 import { Route as AuthenticatedOrganisationKycRouteImport } from './routes/_authenticated/organisation-kyc'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
@@ -51,6 +52,11 @@ const AuthenticatedApplicationsRoute =
     path: '/applications',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedBooksRoute = AuthenticatedBooksRouteImport.update({
+  id: '/books',
+  path: '/books',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedOrganisationRoute =
   AuthenticatedOrganisationRouteImport.update({
     id: '/organisation',
@@ -85,6 +91,7 @@ export interface FileRoutesByFullPath {
   '/invite': typeof InviteRoute
   '/reset-password': typeof ResetPasswordRoute
   '/applications': typeof AuthenticatedApplicationsRoute
+  '/books': typeof AuthenticatedBooksRoute
   '/organisation': typeof AuthenticatedOrganisationRoute
   '/organisation-kyc': typeof AuthenticatedOrganisationKycRoute
   '/profile': typeof AuthenticatedProfileRoute
@@ -97,6 +104,7 @@ export interface FileRoutesByTo {
   '/invite': typeof InviteRoute
   '/reset-password': typeof ResetPasswordRoute
   '/applications': typeof AuthenticatedApplicationsRoute
+  '/books': typeof AuthenticatedBooksRoute
   '/organisation': typeof AuthenticatedOrganisationRoute
   '/organisation-kyc': typeof AuthenticatedOrganisationKycRoute
   '/profile': typeof AuthenticatedProfileRoute
@@ -111,6 +119,7 @@ export interface FileRoutesById {
   '/invite': typeof InviteRoute
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/applications': typeof AuthenticatedApplicationsRoute
+  '/_authenticated/books': typeof AuthenticatedBooksRoute
   '/_authenticated/organisation': typeof AuthenticatedOrganisationRoute
   '/_authenticated/organisation-kyc': typeof AuthenticatedOrganisationKycRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
@@ -125,6 +134,7 @@ export interface FileRouteTypes {
     | '/invite'
     | '/reset-password'
     | '/applications'
+    | '/books'
     | '/organisation'
     | '/organisation-kyc'
     | '/profile'
@@ -137,6 +147,7 @@ export interface FileRouteTypes {
     | '/invite'
     | '/reset-password'
     | '/applications'
+    | '/books'
     | '/organisation'
     | '/organisation-kyc'
     | '/profile'
@@ -150,6 +161,7 @@ export interface FileRouteTypes {
     | '/invite'
     | '/reset-password'
     | '/_authenticated/applications'
+    | '/_authenticated/books'
     | '/_authenticated/organisation'
     | '/_authenticated/organisation-kyc'
     | '/_authenticated/profile'
@@ -209,6 +221,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedApplicationsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/books': {
+      id: '/_authenticated/books'
+      path: '/books'
+      fullPath: '/books'
+      preLoaderRoute: typeof AuthenticatedBooksRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/organisation': {
       id: '/_authenticated/organisation'
       path: '/organisation'
@@ -249,6 +268,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedApplicationsRoute: typeof AuthenticatedApplicationsRoute
+  AuthenticatedBooksRoute: typeof AuthenticatedBooksRoute
   AuthenticatedOrganisationRoute: typeof AuthenticatedOrganisationRoute
   AuthenticatedOrganisationKycRoute: typeof AuthenticatedOrganisationKycRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
@@ -258,6 +278,7 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedApplicationsRoute: AuthenticatedApplicationsRoute,
+  AuthenticatedBooksRoute: AuthenticatedBooksRoute,
   AuthenticatedOrganisationRoute: AuthenticatedOrganisationRoute,
   AuthenticatedOrganisationKycRoute: AuthenticatedOrganisationKycRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,

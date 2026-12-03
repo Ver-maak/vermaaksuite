@@ -38,3 +38,4 @@ use the editor.
 - Keep role configuration owner-only and team mutations in tenant-locked database functions; recipient-confirmed invitations and permission-subset checks prevent privilege escalation.
 - Store private KYC separately from member-readable organisation details and label submissions as self-declared; business data collection must not imply independent verification.
 - Keep the application directory in one shared catalogue; unreleased domains must remain non-operational coming-soon entries.
+- Books owns legal-entity-scoped double-entry records; all financial mutations use transactional database functions, and reports must derive only from immutable posted journals.

@@ -14,6 +14,48 @@ export type Database = {
   }
   public: {
     Tables: {
+      accounting_periods: {
+        Row: {
+          created_at: string
+          ends_on: string
+          financial_year_id: string
+          id: string
+          legal_entity_id: string
+          organisation_id: string
+          starts_on: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          ends_on: string
+          financial_year_id: string
+          id?: string
+          legal_entity_id: string
+          organisation_id: string
+          starts_on: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          ends_on?: string
+          financial_year_id?: string
+          id?: string
+          legal_entity_id?: string
+          organisation_id?: string
+          starts_on?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "accounting_periods_organisation_id_legal_entity_id_financi_fkey"
+            columns: ["organisation_id", "legal_entity_id", "financial_year_id"]
+            isOneToOne: false
+            referencedRelation: "financial_years"
+            referencedColumns: ["organisation_id", "legal_entity_id", "id"]
+          },
+        ]
+      }
       audit_logs: {
         Row: {
           action: string
@@ -24,6 +66,7 @@ export type Database = {
           record_id: string
           record_type: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id?: string | null
@@ -52,6 +95,102 @@ export type Database = {
           },
         ]
       }
+      books_settings: {
+        Row: {
+          created_at: string
+          financial_year_start_month: number
+          invoice_prefix: string
+          legal_entity_id: string
+          next_invoice_number: number
+          organisation_id: string
+          payment_terms_days: number
+          tax_registered: boolean
+          tax_registration_number: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          financial_year_start_month?: number
+          invoice_prefix?: string
+          legal_entity_id: string
+          next_invoice_number?: number
+          organisation_id: string
+          payment_terms_days?: number
+          tax_registered?: boolean
+          tax_registration_number?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          financial_year_start_month?: number
+          invoice_prefix?: string
+          legal_entity_id?: string
+          next_invoice_number?: number
+          organisation_id?: string
+          payment_terms_days?: number
+          tax_registered?: boolean
+          tax_registration_number?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "books_settings_organisation_id_legal_entity_id_fkey"
+            columns: ["organisation_id", "legal_entity_id"]
+            isOneToOne: false
+            referencedRelation: "legal_entities"
+            referencedColumns: ["organisation_id", "id"]
+          },
+        ]
+      }
+      books_tax_rates: {
+        Row: {
+          active: boolean
+          code: string
+          created_at: string
+          effective_from: string
+          effective_to: string | null
+          id: string
+          legal_entity_id: string
+          name: string
+          organisation_id: string
+          rate: number
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          code: string
+          created_at?: string
+          effective_from: string
+          effective_to?: string | null
+          id?: string
+          legal_entity_id: string
+          name: string
+          organisation_id: string
+          rate: number
+        }
+        Update: {
+          active?: boolean
+          code?: string
+          created_at?: string
+          effective_from?: string
+          effective_to?: string | null
+          id?: string
+          legal_entity_id?: string
+          name?: string
+          organisation_id?: string
+          rate?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "books_tax_rates_organisation_id_legal_entity_id_fkey"
+            columns: ["organisation_id", "legal_entity_id"]
+            isOneToOne: false
+            referencedRelation: "legal_entities"
+            referencedColumns: ["organisation_id", "id"]
+          },
+        ]
+      }
       branches: {
         Row: {
           created_at: string
@@ -61,6 +200,7 @@ export type Database = {
           name: string
           organisation_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -94,6 +234,109 @@ export type Database = {
           },
         ]
       }
+      business_parties: {
+        Row: {
+          billing_address: string
+          created_at: string
+          email: string
+          id: string
+          kind: string
+          name: string
+          organisation_id: string
+          tax_id: string
+          telephone: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          billing_address?: string
+          created_at?: string
+          email?: string
+          id?: string
+          kind?: string
+          name: string
+          organisation_id: string
+          tax_id?: string
+          telephone?: string
+          updated_at?: string
+        }
+        Update: {
+          billing_address?: string
+          created_at?: string
+          email?: string
+          id?: string
+          kind?: string
+          name?: string
+          organisation_id?: string
+          tax_id?: string
+          telephone?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "business_parties_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      chart_of_accounts: {
+        Row: {
+          account_type: string
+          active: boolean
+          code: string
+          created_at: string
+          id: string
+          legal_entity_id: string
+          name: string
+          organisation_id: string
+          parent_id: string | null
+          system_key: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          account_type: string
+          active?: boolean
+          code: string
+          created_at?: string
+          id?: string
+          legal_entity_id: string
+          name: string
+          organisation_id: string
+          parent_id?: string | null
+          system_key?: string | null
+        }
+        Update: {
+          account_type?: string
+          active?: boolean
+          code?: string
+          created_at?: string
+          id?: string
+          legal_entity_id?: string
+          name?: string
+          organisation_id?: string
+          parent_id?: string | null
+          system_key?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chart_of_accounts_organisation_id_legal_entity_id_fkey"
+            columns: ["organisation_id", "legal_entity_id"]
+            isOneToOne: false
+            referencedRelation: "legal_entities"
+            referencedColumns: ["organisation_id", "id"]
+          },
+          {
+            foreignKeyName: "chart_of_accounts_organisation_id_legal_entity_id_parent_i_fkey"
+            columns: ["organisation_id", "legal_entity_id", "parent_id"]
+            isOneToOne: false
+            referencedRelation: "chart_of_accounts"
+            referencedColumns: ["organisation_id", "legal_entity_id", "id"]
+          },
+        ]
+      }
       departments: {
         Row: {
           branch_id: string | null
@@ -102,6 +345,7 @@ export type Database = {
           name: string
           organisation_id: string
         }
+        ComputedFields: never
         Insert: {
           branch_id?: string | null
           created_at?: string
@@ -133,6 +377,342 @@ export type Database = {
           },
         ]
       }
+      financial_years: {
+        Row: {
+          created_at: string
+          ends_on: string
+          id: string
+          legal_entity_id: string
+          name: string
+          organisation_id: string
+          starts_on: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          ends_on: string
+          id?: string
+          legal_entity_id: string
+          name: string
+          organisation_id: string
+          starts_on: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          ends_on?: string
+          id?: string
+          legal_entity_id?: string
+          name?: string
+          organisation_id?: string
+          starts_on?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "financial_years_organisation_id_legal_entity_id_fkey"
+            columns: ["organisation_id", "legal_entity_id"]
+            isOneToOne: false
+            referencedRelation: "legal_entities"
+            referencedColumns: ["organisation_id", "id"]
+          },
+        ]
+      }
+      invoice_lines: {
+        Row: {
+          description: string
+          discount_amount: number
+          discount_rate: number
+          id: string
+          invoice_id: string
+          legal_entity_id: string
+          line_subtotal: number
+          line_total: number
+          net_amount: number
+          organisation_id: string
+          position: number
+          quantity: number
+          revenue_account_id: string
+          tax_amount: number
+          tax_rate_id: string | null
+          unit_price: number
+        }
+        ComputedFields: never
+        Insert: {
+          description: string
+          discount_amount: number
+          discount_rate?: number
+          id?: string
+          invoice_id: string
+          legal_entity_id: string
+          line_subtotal: number
+          line_total: number
+          net_amount: number
+          organisation_id: string
+          position?: number
+          quantity: number
+          revenue_account_id: string
+          tax_amount: number
+          tax_rate_id?: string | null
+          unit_price: number
+        }
+        Update: {
+          description?: string
+          discount_amount?: number
+          discount_rate?: number
+          id?: string
+          invoice_id?: string
+          legal_entity_id?: string
+          line_subtotal?: number
+          line_total?: number
+          net_amount?: number
+          organisation_id?: string
+          position?: number
+          quantity?: number
+          revenue_account_id?: string
+          tax_amount?: number
+          tax_rate_id?: string | null
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_lines_organisation_id_legal_entity_id_invoice_id_fkey"
+            columns: ["organisation_id", "legal_entity_id", "invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["organisation_id", "legal_entity_id", "id"]
+          },
+          {
+            foreignKeyName: "invoice_lines_organisation_id_legal_entity_id_revenue_acco_fkey"
+            columns: [
+              "organisation_id",
+              "legal_entity_id",
+              "revenue_account_id",
+            ]
+            isOneToOne: false
+            referencedRelation: "chart_of_accounts"
+            referencedColumns: ["organisation_id", "legal_entity_id", "id"]
+          },
+          {
+            foreignKeyName: "invoice_lines_organisation_id_legal_entity_id_tax_rate_id_fkey"
+            columns: ["organisation_id", "legal_entity_id", "tax_rate_id"]
+            isOneToOne: false
+            referencedRelation: "books_tax_rates"
+            referencedColumns: ["organisation_id", "legal_entity_id", "id"]
+          },
+        ]
+      }
+      invoices: {
+        Row: {
+          amount_paid: number
+          created_at: string
+          created_by: string
+          currency: string
+          customer_id: string
+          customer_reference: string
+          discount_total: number
+          due_date: string
+          exchange_rate: number
+          id: string
+          invoice_number: string | null
+          issue_date: string
+          journal_entry_id: string | null
+          legal_entity_id: string
+          notes: string
+          organisation_id: string
+          payment_status: string
+          posted_at: string | null
+          posted_by: string | null
+          status: string
+          subtotal: number
+          tax_mode: string
+          tax_total: number
+          total: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_paid?: number
+          created_at?: string
+          created_by: string
+          currency: string
+          customer_id: string
+          customer_reference?: string
+          discount_total?: number
+          due_date: string
+          exchange_rate?: number
+          id?: string
+          invoice_number?: string | null
+          issue_date: string
+          journal_entry_id?: string | null
+          legal_entity_id: string
+          notes?: string
+          organisation_id: string
+          payment_status?: string
+          posted_at?: string | null
+          posted_by?: string | null
+          status?: string
+          subtotal?: number
+          tax_mode?: string
+          tax_total?: number
+          total?: number
+          updated_at?: string
+        }
+        Update: {
+          amount_paid?: number
+          created_at?: string
+          created_by?: string
+          currency?: string
+          customer_id?: string
+          customer_reference?: string
+          discount_total?: number
+          due_date?: string
+          exchange_rate?: number
+          id?: string
+          invoice_number?: string | null
+          issue_date?: string
+          journal_entry_id?: string | null
+          legal_entity_id?: string
+          notes?: string
+          organisation_id?: string
+          payment_status?: string
+          posted_at?: string | null
+          posted_by?: string | null
+          status?: string
+          subtotal?: number
+          tax_mode?: string
+          tax_total?: number
+          total?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoices_organisation_id_customer_id_fkey"
+            columns: ["organisation_id", "customer_id"]
+            isOneToOne: false
+            referencedRelation: "business_parties"
+            referencedColumns: ["organisation_id", "id"]
+          },
+          {
+            foreignKeyName: "invoices_organisation_id_legal_entity_id_fkey"
+            columns: ["organisation_id", "legal_entity_id"]
+            isOneToOne: false
+            referencedRelation: "legal_entities"
+            referencedColumns: ["organisation_id", "id"]
+          },
+          {
+            foreignKeyName: "invoices_organisation_id_legal_entity_id_journal_entry_id_fkey"
+            columns: ["organisation_id", "legal_entity_id", "journal_entry_id"]
+            isOneToOne: false
+            referencedRelation: "journal_entries"
+            referencedColumns: ["organisation_id", "legal_entity_id", "id"]
+          },
+        ]
+      }
+      journal_entries: {
+        Row: {
+          created_at: string
+          entry_date: string
+          entry_number: number
+          id: string
+          idempotency_key: string
+          legal_entity_id: string
+          memo: string
+          organisation_id: string
+          posted_by: string
+          reference: string
+          source_id: string
+          source_type: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          entry_date: string
+          entry_number?: never
+          id?: string
+          idempotency_key: string
+          legal_entity_id: string
+          memo: string
+          organisation_id: string
+          posted_by: string
+          reference: string
+          source_id: string
+          source_type: string
+        }
+        Update: {
+          created_at?: string
+          entry_date?: string
+          entry_number?: never
+          id?: string
+          idempotency_key?: string
+          legal_entity_id?: string
+          memo?: string
+          organisation_id?: string
+          posted_by?: string
+          reference?: string
+          source_id?: string
+          source_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "journal_entries_organisation_id_legal_entity_id_fkey"
+            columns: ["organisation_id", "legal_entity_id"]
+            isOneToOne: false
+            referencedRelation: "legal_entities"
+            referencedColumns: ["organisation_id", "id"]
+          },
+        ]
+      }
+      journal_entry_lines: {
+        Row: {
+          account_id: string
+          credit: number
+          debit: number
+          description: string
+          id: string
+          journal_entry_id: string
+          legal_entity_id: string
+          organisation_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          credit?: number
+          debit?: number
+          description?: string
+          id?: string
+          journal_entry_id: string
+          legal_entity_id: string
+          organisation_id: string
+        }
+        Update: {
+          account_id?: string
+          credit?: number
+          debit?: number
+          description?: string
+          id?: string
+          journal_entry_id?: string
+          legal_entity_id?: string
+          organisation_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "journal_entry_lines_organisation_id_legal_entity_id_accoun_fkey"
+            columns: ["organisation_id", "legal_entity_id", "account_id"]
+            isOneToOne: false
+            referencedRelation: "chart_of_accounts"
+            referencedColumns: ["organisation_id", "legal_entity_id", "id"]
+          },
+          {
+            foreignKeyName: "journal_entry_lines_organisation_id_legal_entity_id_journa_fkey"
+            columns: ["organisation_id", "legal_entity_id", "journal_entry_id"]
+            isOneToOne: false
+            referencedRelation: "journal_entries"
+            referencedColumns: ["organisation_id", "legal_entity_id", "id"]
+          },
+        ]
+      }
       legal_entities: {
         Row: {
           created_at: string
@@ -143,6 +723,7 @@ export type Database = {
           registration_number: string
           tax_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           functional_currency?: string
@@ -179,6 +760,7 @@ export type Database = {
           role: string
           role_definition_id: string | null
         }
+        ComputedFields: never
         Insert: {
           id?: string
           membership_id: string
@@ -223,6 +805,7 @@ export type Database = {
           role_definition_id: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           accepted_by?: string | null
           created_at?: string
@@ -287,6 +870,7 @@ export type Database = {
           updated_at: string
           website: string
         }
+        ComputedFields: never
         Insert: {
           beneficial_owners?: string
           business_description?: string
@@ -349,6 +933,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -388,6 +973,7 @@ export type Database = {
           organisation_id: string
           permissions: string[]
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -427,6 +1013,7 @@ export type Database = {
           time_zone: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           country?: string
           created_at?: string
@@ -457,6 +1044,140 @@ export type Database = {
         }
         Relationships: []
       }
+      payment_allocations: {
+        Row: {
+          amount: number
+          created_at: string
+          id: string
+          invoice_id: string
+          legal_entity_id: string
+          organisation_id: string
+          payment_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          id?: string
+          invoice_id: string
+          legal_entity_id: string
+          organisation_id: string
+          payment_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          id?: string
+          invoice_id?: string
+          legal_entity_id?: string
+          organisation_id?: string
+          payment_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_allocations_organisation_id_legal_entity_id_invoic_fkey"
+            columns: ["organisation_id", "legal_entity_id", "invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["organisation_id", "legal_entity_id", "id"]
+          },
+          {
+            foreignKeyName: "payment_allocations_organisation_id_legal_entity_id_paymen_fkey"
+            columns: ["organisation_id", "legal_entity_id", "payment_id"]
+            isOneToOne: false
+            referencedRelation: "payments"
+            referencedColumns: ["organisation_id", "legal_entity_id", "id"]
+          },
+        ]
+      }
+      payments: {
+        Row: {
+          amount: number
+          created_at: string
+          created_by: string
+          currency: string
+          customer_id: string
+          deposit_account_id: string
+          exchange_rate: number
+          id: string
+          idempotency_key: string
+          journal_entry_id: string
+          legal_entity_id: string
+          organisation_id: string
+          payment_date: string
+          receipt_number: number
+          reference: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          created_by: string
+          currency: string
+          customer_id: string
+          deposit_account_id: string
+          exchange_rate?: number
+          id?: string
+          idempotency_key: string
+          journal_entry_id: string
+          legal_entity_id: string
+          organisation_id: string
+          payment_date: string
+          receipt_number?: never
+          reference?: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          created_by?: string
+          currency?: string
+          customer_id?: string
+          deposit_account_id?: string
+          exchange_rate?: number
+          id?: string
+          idempotency_key?: string
+          journal_entry_id?: string
+          legal_entity_id?: string
+          organisation_id?: string
+          payment_date?: string
+          receipt_number?: never
+          reference?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payments_organisation_id_customer_id_fkey"
+            columns: ["organisation_id", "customer_id"]
+            isOneToOne: false
+            referencedRelation: "business_parties"
+            referencedColumns: ["organisation_id", "id"]
+          },
+          {
+            foreignKeyName: "payments_organisation_id_legal_entity_id_deposit_account_i_fkey"
+            columns: [
+              "organisation_id",
+              "legal_entity_id",
+              "deposit_account_id",
+            ]
+            isOneToOne: false
+            referencedRelation: "chart_of_accounts"
+            referencedColumns: ["organisation_id", "legal_entity_id", "id"]
+          },
+          {
+            foreignKeyName: "payments_organisation_id_legal_entity_id_fkey"
+            columns: ["organisation_id", "legal_entity_id"]
+            isOneToOne: false
+            referencedRelation: "legal_entities"
+            referencedColumns: ["organisation_id", "id"]
+          },
+          {
+            foreignKeyName: "payments_organisation_id_legal_entity_id_journal_entry_id_fkey"
+            columns: ["organisation_id", "legal_entity_id", "journal_entry_id"]
+            isOneToOne: false
+            referencedRelation: "journal_entries"
+            referencedColumns: ["organisation_id", "legal_entity_id", "id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -464,19 +1185,20 @@ export type Database = {
           full_name: string
           id: string
           job_title: string
-          notification_preferences: Json
+          notification_preferences: NonNullable<Json>
           preferred_language: string
           telephone: string
           time_zone: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
           full_name?: string
           id: string
           job_title?: string
-          notification_preferences?: Json
+          notification_preferences?: NonNullable<Json>
           preferred_language?: string
           telephone?: string
           time_zone?: string
@@ -488,7 +1210,7 @@ export type Database = {
           full_name?: string
           id?: string
           job_title?: string
-          notification_preferences?: Json
+          notification_preferences?: NonNullable<Json>
           preferred_language?: string
           telephone?: string
           time_zone?: string
@@ -502,6 +1224,18 @@ export type Database = {
     }
     Functions: {
       can_manage_organisation: { Args: { org: string }; Returns: boolean }
+      create_books_account: {
+        Args: { p_entity: string; p_org: string; p_payload: Json }
+        Returns: string
+      }
+      create_business_party: {
+        Args: { p_org: string; p_payload: Json }
+        Returns: string
+      }
+      create_invoice: {
+        Args: { p_entity: string; p_org: string; p_payload: Json }
+        Returns: string
+      }
       create_organisation: {
         Args: { p_currency?: string; p_industry?: string; p_name: string }
         Returns: string
@@ -514,21 +1248,70 @@ export type Database = {
         Args: { p_email: string; p_org: string; p_role: string }
         Returns: string
       }
+      get_books_report: {
+        Args: { p_entity: string; p_from: string; p_org: string; p_to: string }
+        Returns: Json
+      }
       get_organisation_team: { Args: { p_org: string }; Returns: Json }
-      get_received_invitations: { Args: never; Returns: Json }
+      get_received_invitations: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       has_organisation_permission: {
         Args: { org: string; permission: string }
         Returns: boolean
       }
+      initialise_books: {
+        Args: { p_entity: string; p_org: string }
+        Returns: undefined
+      }
       is_active_member: { Args: { org: string }; Returns: boolean }
       is_organisation_owner: { Args: { org: string }; Returns: boolean }
+      post_invoice: {
+        Args: { p_entity: string; p_invoice: string; p_org: string }
+        Returns: string
+      }
+      record_customer_receipt: {
+        Args: {
+          p_entity: string
+          p_invoice: string
+          p_org: string
+          p_payload: Json
+        }
+        Returns: string
+      }
       respond_team_invitation: {
         Args: { p_accept: boolean; p_invite: string }
+        Returns: string
+      }
+      reverse_invoice: {
+        Args: {
+          p_entity: string
+          p_invoice: string
+          p_org: string
+          p_reason: string
+        }
         Returns: string
       }
       revoke_team_invitation: {
         Args: { p_invite: string; p_org: string }
         Returns: undefined
+      }
+      save_books_settings: {
+        Args: { p_entity: string; p_org: string; p_payload: Json }
+        Returns: undefined
+      }
+      save_books_tax_rate: {
+        Args: { p_entity: string; p_org: string; p_payload: Json }
+        Returns: string
+      }
+      save_business_party: {
+        Args: { p_id: string; p_org: string; p_payload: Json }
+        Returns: string
+      }
+      save_invoice: {
+        Args: { p_entity: string; p_id: string; p_org: string; p_payload: Json }
+        Returns: string
       }
       save_organisation_kyc: {
         Args: { p_declare: boolean; p_details: Json; p_org: string }

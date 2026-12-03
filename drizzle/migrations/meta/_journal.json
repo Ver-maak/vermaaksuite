@@ -29,6 +29,27 @@
       "when": 1795788553497,
       "tag": "0003_team_role_creation_wrapper",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796295999127,
+      "tag": "0004_books_accounting_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796296013978,
+      "tag": "0005_books_relationship_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796296046058,
+      "tag": "0006_books_creation_actions",
+      "breakpoints": true
     }
   ]
 }

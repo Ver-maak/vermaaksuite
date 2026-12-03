@@ -1,0 +1,14 @@
+CREATE INDEX accounting_periods_year_idx ON public.accounting_periods(organisation_id,legal_entity_id,financial_year_id);
+CREATE INDEX chart_of_accounts_parent_idx ON public.chart_of_accounts(organisation_id,legal_entity_id,parent_id);
+CREATE INDEX invoice_lines_invoice_tenant_idx ON public.invoice_lines(organisation_id,legal_entity_id,invoice_id);
+CREATE INDEX invoice_lines_revenue_tenant_idx ON public.invoice_lines(organisation_id,legal_entity_id,revenue_account_id);
+CREATE INDEX invoice_lines_tax_tenant_idx ON public.invoice_lines(organisation_id,legal_entity_id,tax_rate_id);
+CREATE INDEX invoices_journal_tenant_idx ON public.invoices(organisation_id,legal_entity_id,journal_entry_id);
+CREATE INDEX invoices_customer_tenant_idx ON public.invoices(organisation_id,customer_id);
+CREATE INDEX journal_lines_entry_tenant_idx ON public.journal_entry_lines(organisation_id,legal_entity_id,journal_entry_id);
+CREATE INDEX journal_lines_account_tenant_idx ON public.journal_entry_lines(organisation_id,legal_entity_id,account_id);
+CREATE INDEX payments_customer_tenant_idx ON public.payments(organisation_id,customer_id);
+CREATE INDEX payments_deposit_tenant_idx ON public.payments(organisation_id,legal_entity_id,deposit_account_id);
+CREATE INDEX payments_journal_tenant_idx ON public.payments(organisation_id,legal_entity_id,journal_entry_id);
+CREATE INDEX payment_allocations_payment_tenant_idx ON public.payment_allocations(organisation_id,legal_entity_id,payment_id);
+CREATE INDEX payment_allocations_invoice_tenant_idx ON public.payment_allocations(organisation_id,legal_entity_id,invoice_id);

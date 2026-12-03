@@ -1,0 +1,4 @@
+CREATE FUNCTION public.create_business_party(p_org uuid,p_payload jsonb) RETURNS uuid LANGUAGE sql SECURITY DEFINER SET search_path=public AS $$ SELECT public.save_business_party(p_org,NULL,p_payload); $$;
+CREATE FUNCTION public.create_invoice(p_org uuid,p_entity uuid,p_payload jsonb) RETURNS uuid LANGUAGE sql SECURITY DEFINER SET search_path=public AS $$ SELECT public.save_invoice(p_org,p_entity,NULL,p_payload); $$;
+REVOKE ALL ON FUNCTION public.create_business_party(uuid,jsonb),public.create_invoice(uuid,uuid,jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.create_business_party(uuid,jsonb),public.create_invoice(uuid,uuid,jsonb) TO authenticated;
