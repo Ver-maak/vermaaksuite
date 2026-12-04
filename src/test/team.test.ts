@@ -7,7 +7,7 @@ const organisationId = '00000000-0000-4000-8000-000000000001'
 const roleId = '00000000-0000-4000-8000-000000000002'
 describe('Organisation permissions and invitations', () => {
   it('limits configurable permissions to organisation scope', () => {
-    expect(permissionKeys).toEqual(['organisation.edit', 'structure.manage', 'team.invite', 'team.manage'])
+    expect(permissionKeys).toEqual(['organisation.edit', 'structure.manage', 'team.invite', 'team.manage', 'books.view', 'books.manage', 'books.post'])
     expect(roleSchema.safeParse({ organisationId, name: 'Manager', permissions: ['global.admin'] }).success).toBe(false)
   })
   it('prevents granting permissions the inviter does not have', () => {

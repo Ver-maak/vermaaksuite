@@ -29,8 +29,8 @@ export const getBooks = createServerFn({ method: 'GET' }).middleware([requireSup
   const failure = [settings, accounts, taxes, customers, invoices, lines, payments, years, periods, report, ...checks].find(result => result.error)
   if (failure) throw new Error('Unable to load Books. Please try again.')
   return {
-    settings: settings.data, accounts: accounts.data, taxes: taxes.data, customers: customers.data, invoices: invoices.data,
-    lines: lines.data, payments: payments.data, years: years.data, periods: periods.data, report: reportSchema.parse(report.data),
+    settings: settings.data, accounts: accounts.data ?? [], taxes: taxes.data ?? [], customers: customers.data ?? [], invoices: invoices.data ?? [],
+    lines: lines.data ?? [], payments: payments.data ?? [], years: years.data ?? [], periods: periods.data ?? [], report: reportSchema.parse(report.data),
     canManage: checks[0]?.data === true, canPost: checks[1]?.data === true,
   }
 })
