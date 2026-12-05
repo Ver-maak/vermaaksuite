@@ -50,6 +50,20 @@
       "when": 1796296046058,
       "tag": "0006_books_creation_actions",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796488539723,
+      "tag": "0007_backfill_primary_legal_entities",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796488653662,
+      "tag": "0008_fix_invoice_total_assignment",
+      "breakpoints": true
     }
   ]
 }

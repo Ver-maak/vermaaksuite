@@ -19,10 +19,10 @@ Current delivery extends the foundation into team administration; no business-ap
 - [ ] Invitation email delivery — blocked until an owned sender domain is configured; secure links and invitation inbox work now.
 
 ## Books — first functional release
-- [ ] Legal-entity accounting setup, configurable chart of accounts and effective-dated VAT.
-- [ ] Shared customer records and transactional draft invoice editing.
-- [ ] Atomic, balanced invoice posting with immutable journals and duplicate-posting protection.
-- [ ] Customer receipts with partial and full payment allocation.
-- [ ] Posted-actuals overview, invoice ledger, trial balance and general ledger.
-- [ ] Organisation permissions, tenant isolation and financial integrity tests.
+- [x] Legal-entity accounting setup, configurable chart of accounts and effective-dated VAT.
+- [x] Shared customer records and transactional draft invoice editing.
+- [x] Atomic, balanced invoice posting with immutable journals and duplicate-posting protection.
+- [x] Customer receipts with partial and full payment allocation.
+- [x] Posted-actuals overview, invoice ledger, trial balance and general ledger.
+- [x] Organisation permissions, tenant isolation and financial integrity tests.
 - [ ] Later Books increments: supplier bills/payments, banking/reconciliation, credit notes, budgets, recurring documents, multi-currency revaluation, exports and period closing.
