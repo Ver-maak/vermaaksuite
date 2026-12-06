@@ -64,6 +64,20 @@
       "when": 1796488653662,
       "tag": "0008_fix_invoice_total_assignment",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796516800049,
+      "tag": "0009_books_purchases_and_supplier_posting",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796516860865,
+      "tag": "0010_books_banking_and_reconciliation",
+      "breakpoints": true
     }
   ]
 }

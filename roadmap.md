@@ -25,4 +25,10 @@ Current delivery extends the foundation into team administration; no business-ap
 - [x] Customer receipts with partial and full payment allocation.
 - [x] Posted-actuals overview, invoice ledger, trial balance and general ledger.
 - [x] Organisation permissions, tenant isolation and financial integrity tests.
-- [ ] Later Books increments: supplier bills/payments, banking/reconciliation, credit notes, budgets, recurring documents, multi-currency revaluation, exports and period closing.
+- [ ] Later Books increments: credit notes, budgets, recurring documents, multi-currency revaluation, exports and period closing.
+
+## Books — purchases, banking and essential reports
+- [ ] Supplier directory, draft bills, balanced posting, partial/full supplier payments and purchase orders.
+- [ ] Bank/cash/mobile-money activity, transfers, charges, CSV/Excel statement imports and controlled reconciliation.
+- [ ] Profit and loss, balance sheet, cash flow, receivable/payable ageing and customer/supplier statements.
+- [ ] Accounting, permissions and tenant-isolation tests plus signed-in desktop/mobile workflow checks.
