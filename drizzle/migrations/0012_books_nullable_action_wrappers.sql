@@ -1,0 +1,4 @@
+CREATE FUNCTION public.create_supplier_bill(p_org uuid,p_entity uuid,p_payload jsonb) RETURNS uuid LANGUAGE sql SECURITY DEFINER SET search_path=public AS $$ SELECT public.save_supplier_bill(p_org,p_entity,NULL,p_payload) $$;
+CREATE FUNCTION public.unmatch_bank_statement_line(p_org uuid,p_entity uuid,p_line uuid) RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path=public AS $$ SELECT public.match_bank_statement_line(p_org,p_entity,p_line,NULL) $$;
+REVOKE ALL ON FUNCTION public.create_supplier_bill(uuid,uuid,jsonb),public.unmatch_bank_statement_line(uuid,uuid,uuid) FROM public,anon;
+GRANT EXECUTE ON FUNCTION public.create_supplier_bill(uuid,uuid,jsonb),public.unmatch_bank_statement_line(uuid,uuid,uuid) TO authenticated,service_role;

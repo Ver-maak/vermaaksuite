@@ -1754,9 +1754,40 @@ export type Database = {
         Args: { p_name: string; p_org: string; p_permissions: string[] }
         Returns: string
       }
+      create_supplier_bill: {
+        Args: { p_entity: string; p_org: string; p_payload: Json }
+        Returns: string
+      }
       create_team_invitation: {
         Args: { p_email: string; p_org: string; p_role: string }
         Returns: string
+      }
+      get_books_finance_workspace: {
+        Args: {
+          p_account?: string
+          p_entity: string
+          p_from: string
+          p_offset?: number
+          p_org: string
+          p_statement?: string
+          p_to: string
+        }
+        Returns: Json
+      }
+      get_books_financial_reports: {
+        Args: { p_entity: string; p_from: string; p_org: string; p_to: string }
+        Returns: Json
+      }
+      get_books_party_statement: {
+        Args: {
+          p_entity: string
+          p_from: string
+          p_kind: string
+          p_org: string
+          p_party: string
+          p_to: string
+        }
+        Returns: Json
       }
       get_books_report: {
         Args: { p_entity: string; p_from: string; p_org: string; p_to: string }
@@ -1765,6 +1796,10 @@ export type Database = {
       get_organisation_team: { Args: { p_org: string }; Returns: Json }
       get_received_invitations: {
         Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_supplier_bill_detail: {
+        Args: { p_bill: string; p_entity: string; p_org: string }
         Returns: Json
       }
       has_organisation_permission: {
@@ -1873,6 +1908,10 @@ export type Database = {
       save_supplier_bill: {
         Args: { p_entity: string; p_id: string; p_org: string; p_payload: Json }
         Returns: string
+      }
+      unmatch_bank_statement_line: {
+        Args: { p_entity: string; p_line: string; p_org: string }
+        Returns: undefined
       }
       update_team_member: {
         Args: {
