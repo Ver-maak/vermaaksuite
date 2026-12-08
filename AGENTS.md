@@ -39,3 +39,4 @@ use the editor.
 - Store private KYC separately from member-readable organisation details and label submissions as self-declared; business data collection must not imply independent verification.
 - Keep the application directory in one shared catalogue; unreleased domains must remain non-operational coming-soon entries.
 - Books owns legal-entity-scoped double-entry records; all financial mutations use transactional database functions, and reports must derive only from immutable posted journals.
+- Keep purchases, banking and financial statements in focused Books modules sharing the existing ledger; decimal line calculations, organisation-locked writes and one-to-one statement matches preserve financial consistency.

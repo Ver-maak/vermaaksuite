@@ -9,7 +9,7 @@ export const Route = createFileRoute("/_authenticated/books")({
   head: () =>
     pageHead(
       "Books",
-      "Legal-entity accounting, customer invoices, receipts, double-entry journals and financial reports.",
+      "Vermaak accounting with customer invoices, supplier bills and payments, bank reconciliation and essential financial statements.",
     ),
   loader: ({ context }) => context.queryClient.ensureQueryData(identityOptions),
   component: Page,

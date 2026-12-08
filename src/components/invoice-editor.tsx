@@ -43,7 +43,7 @@ export function InvoiceEditor({
   );
   const depositAccounts = data.accounts.filter(
     (account) =>
-      account.active && ["bank", "cash", "mobile_money"].includes(account.system_key ?? ""),
+      account.active && (account.cash_equivalent || ["bank", "cash", "mobile_money"].includes(account.system_key ?? "")),
   );
   const existingLines = data.lines
     .filter((line) => line.invoice_id === invoiceId)

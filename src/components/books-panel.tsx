@@ -38,9 +38,19 @@ import {
   taxRateSchema,
 } from "@/lib/books";
 import { InvoiceEditor } from "./invoice-editor";
+import { BooksFinancePanel } from "./books-finance-panel";
 import type { Tables } from "@/integrations/supabase/types";
 
-type Tab = "overview" | "invoices" | "customers" | "accounts" | "taxes" | "reports" | "settings";
+type Tab =
+  | "overview"
+  | "invoices"
+  | "customers"
+  | "purchases"
+  | "banking"
+  | "accounts"
+  | "taxes"
+  | "reports"
+  | "settings";
 export function BooksPanel({
   organisationId,
   organisationName,
@@ -262,9 +272,20 @@ function BooksEntity({
     <>
       <div className="books-tabs" role="tablist" aria-label="Books sections">
         {(
-          ["overview", "invoices", "customers", "accounts", "taxes", "reports", "settings"] as const
+          [
+            "overview",
+            "invoices",
+            "customers",
+            "purchases",
+            "banking",
+            "accounts",
+            "taxes",
+            "reports",
+            "settings",
+          ] as const
         ).map((value) => (
-          <button
+          <Button
+            variant="ghost"
             key={value}
             role="tab"
             aria-selected={tab === value}
@@ -280,14 +301,18 @@ function BooksEntity({
                 ? "Invoices"
                 : value === "customers"
                   ? "Customers"
-                  : value === "accounts"
-                    ? "Chart of accounts"
-                    : value === "taxes"
-                      ? "Taxes"
-                      : value === "reports"
-                        ? "Reports"
-                        : "Settings"}
-          </button>
+                  : value === "purchases"
+                    ? "Purchases"
+                    : value === "banking"
+                      ? "Banking"
+                      : value === "accounts"
+                        ? "Chart of accounts"
+                        : value === "taxes"
+                          ? "Taxes"
+                          : value === "reports"
+                            ? "Reports"
+                            : "Settings"}
+          </Button>
         ))}
       </div>
       <div className="books-section-heading">
@@ -299,13 +324,17 @@ function BooksEntity({
                 ? "Customer invoices"
                 : tab === "customers"
                   ? "Shared customer directory"
-                  : tab === "accounts"
-                    ? "Chart of accounts"
-                    : tab === "taxes"
-                      ? "Effective-dated tax rates"
-                      : tab === "reports"
-                        ? "Posted accounting reports"
-                        : "Books settings"}
+                  : tab === "purchases"
+                    ? "Purchases & supplier payments"
+                    : tab === "banking"
+                      ? "Banking & reconciliation"
+                      : tab === "accounts"
+                        ? "Chart of accounts"
+                        : tab === "taxes"
+                          ? "Effective-dated tax rates"
+                          : tab === "reports"
+                            ? "Posted accounting reports"
+                            : "Books settings"}
           </h2>
           <p>
             {tab === "overview"
@@ -585,6 +614,17 @@ function BooksEntity({
               />
             </label>
           </div>
+          <BooksFinancePanel
+            section="reports"
+            organisationId={organisationId}
+            legalEntityId={legalEntityId}
+            currency={currency}
+            base={data}
+            from={from}
+            to={to}
+            setFrom={setFrom}
+            setTo={setTo}
+          />
           <section className="report-section">
             <div className="section-title">
               <h2>Trial balance</h2>
@@ -683,6 +723,19 @@ function BooksEntity({
             </div>
           </section>
         </>
+      )}
+      {(tab === "purchases" || tab === "banking") && (
+        <BooksFinancePanel
+          section={tab}
+          organisationId={organisationId}
+          legalEntityId={legalEntityId}
+          currency={currency}
+          base={data}
+          from={from}
+          to={to}
+          setFrom={setFrom}
+          setTo={setTo}
+        />
       )}
       {tab === "settings" && (
         <div className="books-settings-grid">
