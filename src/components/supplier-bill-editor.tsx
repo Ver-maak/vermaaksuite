@@ -3,10 +3,14 @@ import { Plus, Trash2, Send, CreditCard, Save } from "lucide-react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog";
-import { addDays, dateToday, formatMoney } from "@/lib/books";
+import { addDays, formatMoney } from "@/lib/books";
+import { useFormErrors } from "@/hooks/use-form-errors";
+import { PostingConfirm, type ConfirmRow } from "./posting-confirm";
+import { useBooksToday } from "./books-zone";
 import {
   purchasePayloadSchema,
   purchaseTotals,
+  supplierPaymentSchema,
   type BillDetail,
   type PurchasePayload,
   type PurchaseLine,
@@ -41,6 +45,17 @@ export function SupplierBillEditor({
   onClose: () => void;
 }) {
   const bill = detail?.bill;
+  const today = useBooksToday();
+  const fe = useFormErrors();
+  // Keeps the saved draft so a retry after a failed posting updates it instead of creating another.
+  const [savedId, setSavedId] = useState<string | null>(bill?.id ?? null);
+  const [draftKey] = useState(() => crypto.randomUUID());
+  const [confirm, setConfirm] = useState<{
+    title: string;
+    label: string;
+    rows: ConfirmRow[];
+    run: () => Promise<void>;
+  } | null>(null);
   const expenseAccounts = data.accounts.filter(
     (a) =>
       a.active &&
@@ -65,12 +80,9 @@ export function SupplierBillEditor({
     orderPayload
       ? { ...orderPayload, purchaseOrderId: orderId ?? "" }
       : {
-          supplierId:
-            bill?.supplier_id ??
-            data.customers.find((p) => ["supplier", "both"].includes(p.kind))?.id ??
-            "",
-          issueDate: bill?.issue_date ?? dateToday(),
-          dueDate: bill?.due_date ?? addDays(dateToday(), 30),
+          supplierId: bill?.supplier_id ?? "",
+          issueDate: bill?.issue_date ?? today,
+          dueDate: bill?.due_date ?? addDays(today, 30),
           reference: bill?.supplier_reference ?? "",
           notes: bill?.notes ?? "",
           taxMode: bill?.tax_mode ?? "exclusive",
@@ -85,11 +97,10 @@ export function SupplierBillEditor({
           })) ?? [emptyLine()],
         },
   );
-  const [error, setError] = useState("");
   const [payOpen, setPayOpen] = useState(false);
   const [payment, setPayment] = useState(() => ({
     amount: bill ? bill.total - bill.amount_paid : 0,
-    paymentDate: dateToday(),
+    paymentDate: today,
     accountId: moneyAccounts[0]?.id ?? "",
     reference: "",
     idempotencyKey: crypto.randomUUID(),
@@ -108,52 +119,97 @@ export function SupplierBillEditor({
       ...v,
       lines: v.lines.map((line, i) => (i === index ? { ...line, ...patch } : line)),
     }));
+  const supplierName = (id: string) => data.customers.find((p) => p.id === id)?.name ?? "Supplier";
+  async function persist(valid: PurchasePayload) {
+    const result = await execute(
+      isOrder
+        ? { organisationId, legalEntityId, action: "saveOrder", payload: valid }
+        : {
+            organisationId,
+            legalEntityId,
+            action: "saveBill",
+            id: savedId,
+            payload: { ...valid, idempotencyKey: draftKey },
+          },
+    );
+    if (!isOrder && result.id) setSavedId(result.id);
+    return result.id;
+  }
   async function save(event: React.FormEvent) {
     event.preventDefault();
-    setError("");
+    const valid = fe.check(purchasePayloadSchema, payload);
+    if (!valid) return;
     try {
-      const valid = purchasePayloadSchema.parse(payload);
-      await execute(
-        isOrder
-          ? { organisationId, legalEntityId, action: "saveOrder", payload: valid }
-          : {
-              organisationId,
-              legalEntityId,
-              action: "saveBill",
-              id: bill?.id ?? null,
-              payload: valid,
-            },
-      );
+      await persist(valid);
       onClose();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to save purchase");
+      fe.fail(cause, "Unable to save purchase");
     }
   }
-  async function post() {
-    if (!bill) return;
-    try {
-      await execute({ organisationId, legalEntityId, action: "postBill", id: bill.id });
-      onClose();
-    } catch {
-      /* Shared action error stays visible. */
-    }
+  function saveAndPost() {
+    const valid = fe.check(purchasePayloadSchema, payload);
+    if (!valid) return;
+    setConfirm({
+      title: "Post this supplier bill?",
+      label: "Post bill",
+      rows: [
+        { label: "Bill date", value: valid.issueDate },
+        { label: "Supplier", value: supplierName(valid.supplierId) },
+        { label: "Total", value: formatMoney(totals.total, currency) },
+      ],
+      run: async () => {
+        let id: string | null = null;
+        try {
+          id = await persist(valid);
+          if (!id) throw new Error("The bill could not be saved");
+          await execute({ organisationId, legalEntityId, action: "postBill", id });
+          onClose();
+        } catch (cause) {
+          fe.fail(
+            id
+              ? new Error(
+                  `Your bill was saved as a draft but could not be posted: ${cause instanceof Error ? cause.message : "please try again"}. Correct this and try again — the same draft will be updated.`,
+                )
+              : cause,
+            "Unable to save bill",
+          );
+        } finally {
+          setConfirm(null);
+        }
+      },
+    });
   }
-  async function pay(event: React.FormEvent) {
+  function pay(event: React.FormEvent) {
     event.preventDefault();
     if (!bill) return;
-    setError("");
-    try {
-      await execute({
-        organisationId,
-        legalEntityId,
-        action: "payBill",
-        id: bill.id,
-        payload: payment,
-      });
-      onClose();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to record payment");
-    }
+    const valid = fe.check(supplierPaymentSchema, payment);
+    if (!valid) return;
+    setConfirm({
+      title: "Record this supplier payment?",
+      label: "Record payment",
+      rows: [
+        { label: "Payment date", value: valid.paymentDate },
+        { label: "Supplier", value: supplierName(bill.supplier_id) },
+        { label: "Amount", value: formatMoney(valid.amount, currency) },
+        { label: "Pay from", value: moneyAccounts.find((a) => a.id === valid.accountId)?.name ?? "—" },
+      ],
+      run: async () => {
+        try {
+          await execute({
+            organisationId,
+            legalEntityId,
+            action: "payBill",
+            id: bill.id,
+            payload: valid,
+          });
+          onClose();
+        } catch (cause) {
+          fe.fail(cause, "Unable to record payment");
+        } finally {
+          setConfirm(null);
+        }
+      },
+    });
   }
   return (
     <Dialog
@@ -256,11 +312,11 @@ export function SupplierBillEditor({
               </Button>
             )}
             {payOpen && (
-              <form onSubmit={pay} className="finance-form-grid">
+              <form onSubmit={pay} className="finance-form-grid" noValidate>
                 <label>
                   Amount
                   <Input
-                    aria-label="Supplier payment amount"
+                    {...fe.field("amount")} aria-label="Supplier payment amount"
                     type="number"
                     min="0.01"
                     max={bill.total - bill.amount_paid}
@@ -269,22 +325,22 @@ export function SupplierBillEditor({
                     onChange={(e) => setPayment((v) => ({ ...v, amount: Number(e.target.value) }))}
                     required
                   />
-                </label>
+                {fe.error("amount")}</label>
                 <label>
                   Payment date
                   <Input
-                    aria-label="Supplier payment date"
+                    {...fe.field("paymentDate")} aria-label="Supplier payment date"
                     type="date"
                     min={bill.issue_date}
                     value={payment.paymentDate}
                     onChange={(e) => setPayment((v) => ({ ...v, paymentDate: e.target.value }))}
                     required
                   />
-                </label>
+                {fe.error("paymentDate")}</label>
                 <label>
                   Pay from
                   <select
-                    aria-label="Supplier payment account"
+                    {...fe.field("accountId")} aria-label="Supplier payment account"
                     value={payment.accountId}
                     onChange={(e) => setPayment((v) => ({ ...v, accountId: e.target.value }))}
                     required
@@ -295,29 +351,29 @@ export function SupplierBillEditor({
                       </option>
                     ))}
                   </select>
-                </label>
+                {fe.error("accountId")}</label>
                 <label>
                   Reference
                   <Input
-                    value={payment.reference}
+                    {...fe.field("reference")} value={payment.reference}
                     onChange={(e) => setPayment((v) => ({ ...v, reference: e.target.value }))}
                     maxLength={120}
                   />
-                </label>
+                {fe.error("reference")}</label>
                 <Button type="submit" disabled={busy}>
                   <CreditCard />
-                  Confirm payment
+                  Record payment
                 </Button>
               </form>
             )}
           </>
         ) : (
-          <form onSubmit={save}>
+          <form onSubmit={save} noValidate>
             <div className="finance-form-grid">
               <label>
                 Supplier
                 <select
-                  aria-label="Purchase supplier"
+                  {...fe.field("supplierId")} aria-label="Purchase supplier"
                   value={payload.supplierId}
                   onChange={(e) => setPayload((v) => ({ ...v, supplierId: e.target.value }))}
                   required
@@ -331,37 +387,37 @@ export function SupplierBillEditor({
                       </option>
                     ))}
                 </select>
-              </label>
+              {fe.error("supplierId")}</label>
               <label>
                 Supplier reference
                 <Input
-                  aria-label="Purchase reference"
+                  {...fe.field("reference")} aria-label="Purchase reference"
                   value={payload.reference}
                   onChange={(e) => setPayload((v) => ({ ...v, reference: e.target.value }))}
                   maxLength={120}
                 />
-              </label>
+              {fe.error("reference")}</label>
               <label>
                 {isOrder ? "Order date" : "Bill date"}
                 <Input
-                  aria-label="Purchase date"
+                  {...fe.field("issueDate")} aria-label="Purchase date"
                   type="date"
                   value={payload.issueDate}
                   onChange={(e) => setPayload((v) => ({ ...v, issueDate: e.target.value }))}
                   required
                 />
-              </label>
+              {fe.error("issueDate")}</label>
               <label>
                 Due date
                 <Input
-                  aria-label="Purchase due date"
+                  {...fe.field("dueDate")} aria-label="Purchase due date"
                   type="date"
                   value={payload.dueDate}
                   min={payload.issueDate}
                   onChange={(e) => setPayload((v) => ({ ...v, dueDate: e.target.value }))}
                   required
                 />
-              </label>
+              {fe.error("dueDate")}</label>
               <label>
                 Tax mode
                 <select
@@ -387,17 +443,17 @@ export function SupplierBillEditor({
                     <label className="sm:col-span-2">
                       Description
                       <Input
-                        aria-label={`Purchase line ${index + 1} description`}
+                        {...fe.field(`lines.${index}.description`)} aria-label={`Purchase line ${index + 1} description`}
                         value={line.description}
                         onChange={(e) => updateLine(index, { description: e.target.value })}
                         maxLength={300}
                         required
                       />
-                    </label>
+                    {fe.error(`lines.${index}.description`)}</label>
                     <label>
                       Expense / asset account
                       <select
-                        aria-label={`Purchase line ${index + 1} account`}
+                        {...fe.field(`lines.${index}.accountId`)} aria-label={`Purchase line ${index + 1} account`}
                         value={line.accountId}
                         onChange={(e) => updateLine(index, { accountId: e.target.value })}
                         required
@@ -409,11 +465,11 @@ export function SupplierBillEditor({
                           </option>
                         ))}
                       </select>
-                    </label>
+                    {fe.error(`lines.${index}.accountId`)}</label>
                     <label>
                       Quantity
                       <Input
-                        aria-label={`Purchase line ${index + 1} quantity`}
+                        {...fe.field(`lines.${index}.quantity`)} aria-label={`Purchase line ${index + 1} quantity`}
                         type="number"
                         min="0.000001"
                         step="any"
@@ -421,11 +477,11 @@ export function SupplierBillEditor({
                         onChange={(e) => updateLine(index, { quantity: Number(e.target.value) })}
                         required
                       />
-                    </label>
+                    {fe.error(`lines.${index}.quantity`)}</label>
                     <label>
                       Unit price
                       <Input
-                        aria-label={`Purchase line ${index + 1} price`}
+                        {...fe.field(`lines.${index}.unitPrice`)} aria-label={`Purchase line ${index + 1} price`}
                         type="number"
                         min="0"
                         step="any"
@@ -433,7 +489,7 @@ export function SupplierBillEditor({
                         onChange={(e) => updateLine(index, { unitPrice: Number(e.target.value) })}
                         required
                       />
-                    </label>
+                    {fe.error(`lines.${index}.unitPrice`)}</label>
                     <label>
                       Discount %
                       <Input
@@ -441,16 +497,16 @@ export function SupplierBillEditor({
                         min="0"
                         max="100"
                         step="any"
-                        value={line.discountRate}
+                        {...fe.field(`lines.${index}.discountRate`)} value={line.discountRate}
                         onChange={(e) =>
                           updateLine(index, { discountRate: Number(e.target.value) })
                         }
                       />
-                    </label>
+                    {fe.error(`lines.${index}.discountRate`)}</label>
                     <label>
                       Tax
                       <select
-                        aria-label={`Purchase line ${index + 1} tax`}
+                        {...fe.field(`lines.${index}.taxRateId`)} aria-label={`Purchase line ${index + 1} tax`}
                         value={line.taxRateId}
                         onChange={(e) => updateLine(index, { taxRateId: e.target.value })}
                       >
@@ -461,7 +517,7 @@ export function SupplierBillEditor({
                           </option>
                         ))}
                       </select>
-                    </label>
+                    {fe.error(`lines.${index}.taxRateId`)}</label>
                     <Button
                       type="button"
                       variant="ghost"
@@ -514,10 +570,10 @@ export function SupplierBillEditor({
                 <Save />
                 Save draft
               </Button>
-              {bill && data.canPost && (
-                <Button type="button" variant="secondary" disabled={busy} onClick={post}>
+              {!isOrder && data.canPost && data.canManage && (
+                <Button type="button" variant="secondary" disabled={busy} onClick={saveAndPost}>
                   <Send />
-                  Post saved bill
+                  Save & post
                 </Button>
               )}
               <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
@@ -526,11 +582,16 @@ export function SupplierBillEditor({
             </div>
           </form>
         )}
-        {error && (
-          <p role="alert" className="form-error">
-            {error}
-          </p>
-        )}
+        {fe.summary}
+        <PostingConfirm
+          open={confirm !== null}
+          title={confirm?.title ?? ""}
+          rows={confirm?.rows ?? []}
+          confirmLabel={confirm?.label ?? "Confirm"}
+          busy={busy}
+          onConfirm={() => void confirm?.run()}
+          onCancel={() => setConfirm(null)}
+        />
       </DialogContent>
     </Dialog>
   );

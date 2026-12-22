@@ -5,6 +5,7 @@ import {
   accountSchema,
   booksScopeSchema,
   booksSettingsSchema,
+  booksSetupSchema,
   customerSchema,
   invoiceSchema,
   receiptSchema,
@@ -59,6 +60,21 @@ export const getBooks = createServerFn({ method: "GET" })
     });
     if (allowed.error || !allowed.data)
       throw new Error("You need Books view permission in this organisation.");
+    const added = await context.supabase
+      .from("user_dashboard_apps")
+      .select("app_key")
+      .eq("organisation_id", org)
+      .eq("user_id", context.userId)
+      .eq("app_key", "books")
+      .maybeSingle();
+    if (added.error) throw new Error("Unable to load Books. Please try again.");
+    if (!added.data) throw new Error("Add Books to your workspace before opening it.");
+    // Opens the next financial year when the current one has 60 days or less left.
+    const ensured = await context.supabase.rpc("ensure_books_financial_years", {
+      p_org: org,
+      p_entity: entity,
+    });
+    if (ensured.error) throw new Error("Unable to load Books. Please try again.");
     const [
       settings,
       accounts,
@@ -175,14 +191,26 @@ export const getBooks = createServerFn({ method: "GET" })
 
 export const initialiseBooks = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
+  .inputValidator(booksSetupSchema)
+  .handler(async ({ data, context }) => {
+    const result = await context.supabase.rpc("initialise_books_for_year", {
+      p_org: data.organisationId,
+      p_entity: data.legalEntityId,
+      p_start_month: data.startMonth,
+    });
+    if (result.error) throw new Error(result.error.message);
+    return { success: true };
+  });
+export const openNextFinancialYear = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator(booksScopeSchema)
   .handler(async ({ data, context }) => {
-    const result = await context.supabase.rpc("initialise_books", {
+    const result = await context.supabase.rpc("open_next_financial_year", {
       p_org: data.organisationId,
       p_entity: data.legalEntityId,
     });
     if (result.error) throw new Error(result.error.message);
-    return { success: true };
+    return { id: result.data };
   });
 export const saveBooksSettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -273,6 +301,7 @@ export const saveInvoice = createServerFn({ method: "POST" })
       notes: data.notes,
       taxMode: data.taxMode,
       lines: data.lines,
+      idempotencyKey: data.idempotencyKey ?? "",
     };
     const result = data.id
       ? await context.supabase.rpc("save_invoice", {

@@ -5,15 +5,15 @@ import { booksScopeSchema, type TaxOption } from "./books";
 
 export const financeDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a valid date")
   .refine((value) => {
     const date = new Date(`${value}T00:00:00Z`);
     return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
   }, "Enter a valid calendar date");
 const money = z.coerce.number().finite().nonnegative().max(1e12);
 export const purchaseLineSchema = z.object({
-  description: z.string().trim().min(1).max(300),
-  accountId: z.string().uuid(),
+  description: z.string().trim().min(1, "Describe what was bought").max(300),
+  accountId: z.string().uuid({ message: "Choose an expense or asset account" }),
   quantity: z.coerce.number().finite().positive().max(1e9),
   unitPrice: money,
   discountRate: z.coerce.number().min(0).max(100).default(0),
@@ -21,7 +21,8 @@ export const purchaseLineSchema = z.object({
 });
 export const purchasePayloadSchema = z
   .object({
-    supplierId: z.string().uuid(),
+    supplierId: z.string().uuid({ message: "Select a supplier" }),
+    idempotencyKey: z.string().uuid().optional(),
     issueDate: financeDate,
     dueDate: financeDate,
     reference: z.string().trim().max(120),
@@ -45,8 +46,8 @@ export const statementRowSchema = z.object({
 });
 export const statementImportSchema = z
   .object({
-    accountId: z.string().uuid(),
-    name: z.string().trim().min(1).max(160),
+    accountId: z.string().uuid({ message: "Choose the money account" }),
+    name: z.string().trim().min(1, "Name this statement").max(160),
     from: financeDate,
     to: financeDate,
     openingBalance: z.coerce.number().finite(),
@@ -55,7 +56,11 @@ export const statementImportSchema = z
   })
   .superRefine((v, ctx) => {
     if (v.from > v.to)
-      ctx.addIssue({ code: "custom", message: "Statement end must follow its start" });
+      ctx.addIssue({
+        code: "custom",
+        message: "Statement end must follow its start",
+        path: ["to"],
+      });
     if (v.rows.some((row) => row.date < v.from || row.date > v.to))
       ctx.addIssue({
         code: "custom",
@@ -69,8 +74,37 @@ export const statementImportSchema = z
       ctx.addIssue({
         code: "custom",
         message: "Opening balance plus transactions must equal closing balance",
+        path: ["closingBalance"],
       });
   });
+export const supplierPaymentSchema = z.object({
+  amount: money.positive("Enter an amount greater than zero"),
+  paymentDate: financeDate,
+  accountId: z.string().uuid({ message: "Choose the account to pay from" }),
+  reference: z.string().trim().max(120),
+  idempotencyKey: z.string().uuid(),
+});
+export const bankTransactionSchema = z
+  .object({
+    accountId: z.string().uuid({ message: "Choose the account the money leaves" }),
+    counterAccountId: z.string().uuid({ message: "Choose the other account" }),
+    amount: money.positive("Enter an amount greater than zero"),
+    date: financeDate,
+    kind: z.enum(["transfer", "charge"]),
+    reference: z.string().trim().max(120),
+    idempotencyKey: z.string().uuid(),
+  })
+  .refine((v) => v.accountId !== v.counterAccountId, {
+    message: "Choose two different accounts",
+    path: ["counterAccountId"],
+  });
+export const bankAccountSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,19}$/, "Use up to 20 letters, numbers, dots or hyphens"),
+  name: z.string().trim().min(2).max(120),
+});
 const scope = booksScopeSchema.shape;
 export const financeActionSchema = z.discriminatedUnion("action", [
   z.object({
@@ -86,37 +120,17 @@ export const financeActionSchema = z.discriminatedUnion("action", [
     ...scope,
     action: z.literal("payBill"),
     id: z.string().uuid(),
-    payload: z.object({
-      amount: money.positive(),
-      paymentDate: financeDate,
-      accountId: z.string().uuid(),
-      reference: z.string().trim().max(120),
-      idempotencyKey: z.string().uuid(),
-    }),
+    payload: supplierPaymentSchema,
   }),
   z.object({
     ...scope,
     action: z.literal("bankTransaction"),
-    payload: z
-      .object({
-        accountId: z.string().uuid(),
-        counterAccountId: z.string().uuid(),
-        amount: money.positive(),
-        date: financeDate,
-        kind: z.enum(["transfer", "charge"]),
-        reference: z.string().trim().max(120),
-        idempotencyKey: z.string().uuid(),
-      })
-      .refine((v) => v.accountId !== v.counterAccountId, "Choose two different accounts"),
+    payload: bankTransactionSchema,
   }),
   z.object({
     ...scope,
     action: z.literal("bankAccount"),
-    code: z
-      .string()
-      .trim()
-      .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,19}$/),
-    name: z.string().trim().min(2).max(120),
+    ...bankAccountSchema.shape,
   }),
   z.object({ ...scope, action: z.literal("importStatement"), payload: statementImportSchema }),
   z.object({

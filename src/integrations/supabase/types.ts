@@ -655,6 +655,7 @@ export type Database = {
           due_date: string
           exchange_rate: number
           id: string
+          idempotency_key: string | null
           invoice_number: string | null
           issue_date: string
           journal_entry_id: string | null
@@ -683,6 +684,7 @@ export type Database = {
           due_date: string
           exchange_rate?: number
           id?: string
+          idempotency_key?: string | null
           invoice_number?: string | null
           issue_date: string
           journal_entry_id?: string | null
@@ -710,6 +712,7 @@ export type Database = {
           due_date?: string
           exchange_rate?: number
           id?: string
+          idempotency_key?: string | null
           invoice_number?: string | null
           issue_date?: string
           journal_entry_id?: string | null
@@ -1512,6 +1515,7 @@ export type Database = {
           due_date: string
           exchange_rate: number
           id: string
+          idempotency_key: string | null
           issue_date: string
           journal_entry_id: string | null
           legal_entity_id: string
@@ -1539,6 +1543,7 @@ export type Database = {
           due_date: string
           exchange_rate?: number
           id?: string
+          idempotency_key?: string | null
           issue_date: string
           journal_entry_id?: string | null
           legal_entity_id: string
@@ -1565,6 +1570,7 @@ export type Database = {
           due_date?: string
           exchange_rate?: number
           id?: string
+          idempotency_key?: string | null
           issue_date?: string
           journal_entry_id?: string | null
           legal_entity_id?: string
@@ -1694,11 +1700,55 @@ export type Database = {
           },
         ]
       }
+      user_dashboard_apps: {
+        Row: {
+          app_key: string
+          created_at: string
+          organisation_id: string
+          position: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          app_key: string
+          created_at?: string
+          organisation_id: string
+          position?: number
+          user_id: string
+        }
+        Update: {
+          app_key?: string
+          created_at?: string
+          organisation_id?: string
+          position?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_dashboard_apps_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_dashboard_apps_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      add_dashboard_app: {
+        Args: { p_app: string; p_org: string }
+        Returns: undefined
+      }
       approve_purchase_order: {
         Args: { p_entity: string; p_order: string; p_org: string }
         Returns: undefined
@@ -1712,6 +1762,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      books_create_financial_year: {
+        Args: { p_entity: string; p_org: string; p_start: string }
+        Returns: string
+      }
       books_is_money_account: {
         Args: { p_account: string; p_entity: string; p_org: string }
         Returns: boolean
@@ -1720,6 +1774,7 @@ export type Database = {
         Args: { p_entity: string; p_org: string; p_payload: Json }
         Returns: Json
       }
+      books_today: { Args: { p_org: string }; Returns: string }
       can_manage_organisation: { Args: { org: string }; Returns: boolean }
       close_bank_reconciliation: {
         Args: { p_entity: string; p_org: string; p_statement: string }
@@ -1761,6 +1816,10 @@ export type Database = {
       create_team_invitation: {
         Args: { p_email: string; p_org: string; p_role: string }
         Returns: string
+      }
+      ensure_books_financial_years: {
+        Args: { p_entity: string; p_org: string }
+        Returns: number
       }
       get_books_finance_workspace: {
         Args: {
@@ -1814,6 +1873,10 @@ export type Database = {
         Args: { p_entity: string; p_org: string }
         Returns: undefined
       }
+      initialise_books_for_year: {
+        Args: { p_entity: string; p_org: string; p_start_month: number }
+        Returns: undefined
+      }
       is_active_member: { Args: { org: string }; Returns: boolean }
       is_organisation_owner: { Args: { org: string }; Returns: boolean }
       match_bank_statement_line: {
@@ -1824,6 +1887,10 @@ export type Database = {
           p_org: string
         }
         Returns: undefined
+      }
+      open_next_financial_year: {
+        Args: { p_entity: string; p_org: string }
+        Returns: string
       }
       post_bank_transaction: {
         Args: { p_entity: string; p_org: string; p_payload: Json }
@@ -1854,6 +1921,10 @@ export type Database = {
           p_payload: Json
         }
         Returns: string
+      }
+      remove_dashboard_app: {
+        Args: { p_app: string; p_org: string }
+        Returns: undefined
       }
       respond_team_invitation: {
         Args: { p_accept: boolean; p_invite: string }

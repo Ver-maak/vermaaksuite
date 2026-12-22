@@ -32,3 +32,19 @@ Current delivery extends the foundation into team administration; no business-ap
 - [x] Bank/cash/mobile-money activity, transfers, charges, CSV/Excel statement imports and controlled reconciliation.
 - [x] Profit and loss, balance sheet, cash flow, receivable/payable ageing and customer/supplier statements.
 - [x] Accounting, permission and cross-entity checks in rolled-back database transactions; signed-in desktop/mobile forms, CSV import previews and report downloads checked. Unit tests passed; independent review found no critical/high issues.
+## Phased plan (docs/phased-plan.md) — Phase 1: urgent fixes (done; waiting for "Start Phase 2")
+- [x] Financial years: "Open next year" in Books settings, automatic opening at 60 days, FY2027 opened for existing entities, start month chosen at setup.
+- [x] Overview balances as at the end date; every cash-equivalent account counted as cash.
+- [x] Idempotent invoice and bill drafts; retry after a failed posting updates the same draft.
+- [x] New invoice and bill start with "Select customer/supplier"; only matching parties listed.
+- [x] Plain field-level messages with focus on the first invalid field across Books, workspace, team, KYC and sign-in forms.
+- [x] "Today" uses the organisation's time zone (screens and reversal dates).
+- [x] Confirmation with date, party and total before posting, payments, reversals, transfers, approvals and reconciliation; "Save & post" on supplier bills.
+- [x] Anonymous execute revoked on every public function; signed-in team and Books screens re-checked.
+- [x] 50 unit tests pass; accounting rules verified in a rolled-back database run; screens checked signed-in at desktop and 360px.
+- [ ] Not exercised end-to-end: a brand-new sign-up and accepting an invitation after the security change (no new accounts were created); saving and posting through the screens in the live organisation (no test records were written).
+- [ ] Changing the financial year start month after setup is not offered yet.
+
+## Add-app prompt (built with Phase 1 at the user's request)
+- [x] Clicking an app prompts the member to add it; it appears on their dashboard, sidebar and launcher only after "OK, add it". Opening /books before adding shows an "Add Books" page. Coming-soon apps cannot be added. Removing affects only that member.
+- [ ] Rest of Phase 2 waits for "Start Phase 2": organisation-level activation, apps.manage, activation requests, enforcement in every Books database function, App Library search and categories, dashboard widgets, search, notifications, help.

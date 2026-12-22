@@ -30,3 +30,12 @@ Credit/debit notes, customer and supplier advances, refunds, recurring documents
 - Profit and loss uses the selected date range; balance sheet includes all postings through the end date with accumulated earnings. Direct cash flow reconciles opening plus movements to closing cash, eliminates internal transfers, classifies non-cash asset portions of supplier payments as investing, and their VAT as operating. Financing transactions are not supported yet.
 - Ageing and party statements derive as-of balances from posted documents and journals, with historical payments and reversals included by date. Ageing buckets are not overdue, 1–30, 31–60, 61–90 and over 90 days. Essential reports and party statements support CSV export.
 - Bills have 50-row paging; orders/vouchers/statements display the latest 100 and bank activity/matching candidates the latest 1,000. Financial statement totals are not truncated by those display limits.
+
+## Phase 1 fixes
+- Financial years: `open_next_financial_year` (button in Settings) and `ensure_books_financial_years` (called when Books loads) add the next year and its 12 periods; a year is opened automatically when the latest one has 60 days or less left. A trigger rejects overlapping years. The start month is chosen at setup (`initialise_books_for_year`) and cannot be changed afterwards yet.
+- Overview: revenue and expenses cover the selected period; cash, receivables and payables are balances up to the end date. Cash includes every `cash_equivalent` account.
+- Drafts: invoices and supplier bills carry an `idempotency_key`; creating again with the same key updates the draft, or returns the document once posted.
+- Dates: "today" is the organisation's time zone on screens (`dateToday`) and in the database (`books_today`).
+- Posting, payments, reversals, transfers, order approval and reconciliation ask for confirmation showing date, party and total.
+- No function in the public schema is executable by signed-out callers.
+- Database rule tests: `src/test/books-phase1.database.test.ts` (needs `BOOKS_INTEGRATION_DATABASE_URL` and `BOOKS_TEST_USER_ID`; everything is rolled back).

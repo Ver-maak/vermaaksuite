@@ -13,8 +13,13 @@ import {
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog";
-import { dateToday, formatMoney } from "@/lib/books";
+import { formatMoney } from "@/lib/books";
+import { useFormErrors } from "@/hooks/use-form-errors";
+import { PostingConfirm, type ConfirmRow } from "./posting-confirm";
+import { useBooksToday } from "./books-zone";
 import {
+  bankAccountSchema,
+  bankTransactionSchema,
   mapStatementGrid,
   parseCsvGrid,
   statementImportSchema,
@@ -58,6 +63,15 @@ export function BankingPanel({
 }) {
   const [dialog, setDialog] = useState<"import" | "transaction" | "account" | null>(null);
   const [error, setError] = useState("");
+  const today = useBooksToday();
+  const fe = useFormErrors();
+  const [confirm, setConfirm] = useState<{
+    title: string;
+    label: string;
+    description?: string;
+    rows: ConfirmRow[];
+    run: () => Promise<void>;
+  } | null>(null);
   const [fileBusy, setFileBusy] = useState(false);
   const [newAccount, setNewAccount] = useState({ code: "", name: "" });
   const [transaction, setTransaction] = useState(() => ({
@@ -65,7 +79,7 @@ export function BankingPanel({
     counterAccountId: "",
     kind: "transfer" as "transfer" | "charge",
     amount: 0,
-    date: dateToday(),
+    date: today,
     reference: "",
     idempotencyKey: crypto.randomUUID(),
   }));
@@ -110,6 +124,7 @@ export function BankingPanel({
         );
   function open(value: typeof dialog) {
     setError("");
+    fe.clear();
     setDialog(value);
     if (value === "transaction")
       setTransaction({
@@ -117,7 +132,7 @@ export function BankingPanel({
         counterAccountId: "",
         kind: "transfer",
         amount: 0,
-        date: dateToday(),
+        date: today,
         reference: "",
         idempotencyKey: crypto.randomUUID(),
       });
@@ -183,24 +198,57 @@ export function BankingPanel({
     setError("");
     try {
       if (dialog === "account") {
+        const valid = fe.check(bankAccountSchema, newAccount);
+        if (!valid) return;
         const result = await execute({
           organisationId,
           legalEntityId,
           action: "bankAccount",
-          ...newAccount,
+          ...valid,
         });
         if (result.id) setAccountId(result.id);
       }
-      if (dialog === "transaction")
-        await execute({
-          organisationId,
-          legalEntityId,
-          action: "bankTransaction",
-          payload: transaction,
+      if (dialog === "transaction") {
+        const valid = fe.check(bankTransactionSchema, transaction);
+        if (!valid) return;
+        const name = (id: string) =>
+          finance.accounts.find((a) => a.id === id)?.name ??
+          base.accounts.find((a) => a.id === id)?.name ??
+          "—";
+        setConfirm({
+          title: valid.kind === "transfer" ? "Post this transfer?" : "Post this bank charge?",
+          label: "Post movement",
+          rows: [
+            { label: "Date", value: valid.date },
+            { label: "From", value: name(valid.accountId) },
+            {
+              label: valid.kind === "transfer" ? "To" : "Expense account",
+              value: name(valid.counterAccountId),
+            },
+            { label: "Amount", value: formatMoney(valid.amount, currency) },
+          ],
+          run: async () => {
+            try {
+              await execute({
+                organisationId,
+                legalEntityId,
+                action: "bankTransaction",
+                payload: valid,
+              });
+              setDialog(null);
+            } catch (cause) {
+              fe.fail(cause, "Unable to post this movement");
+            } finally {
+              setConfirm(null);
+            }
+          },
         });
+        return;
+      }
       if (dialog === "import") {
         const mapped = mapStatementGrid(grid, mapping);
-        const payload = statementImportSchema.parse({ ...statement, rows: mapped });
+        const payload = fe.check(statementImportSchema, { ...statement, rows: mapped });
+        if (!payload) return;
         const result = await execute({
           organisationId,
           legalEntityId,
@@ -214,7 +262,7 @@ export function BankingPanel({
       }
       setDialog(null);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to save bank operation");
+      fe.fail(cause, "Unable to save bank operation");
     }
   }
   return (
@@ -519,12 +567,30 @@ export function BankingPanel({
                 className="mt-4"
                 disabled={busy || unmatchedCount > 0 || !reconciliation || difference !== 0}
                 onClick={() =>
-                  void execute({
-                    organisationId,
-                    legalEntityId,
-                    action: "reconcile",
-                    id: selected.id,
-                  }).catch(() => {})
+                  setConfirm({
+                    title: "Finalise this reconciliation?",
+                    label: "Finalise",
+                    description:
+                      "A finalised statement is locked: its matches can no longer be changed.",
+                    rows: [
+                      { label: "Statement end date", value: selected.ends_on },
+                      { label: "Account", value: selectedAccount?.name ?? "—" },
+                      {
+                        label: "Closing balance",
+                        value: formatMoney(selected.closing_balance, currency),
+                      },
+                    ],
+                    run: async () => {
+                      await execute({
+                        organisationId,
+                        legalEntityId,
+                        action: "reconcile",
+                        id: selected.id,
+                      })
+                        .catch(() => {})
+                        .finally(() => setConfirm(null));
+                    },
+                  })
                 }
               >
                 <LockKeyhole />
@@ -563,27 +629,27 @@ export function BankingPanel({
           <DialogDescription>
             {dialog === "import" ? `${currency} · money in positive, money out negative` : currency}
           </DialogDescription>
-          <form onSubmit={submit} className="space-y-4">
+          <form onSubmit={submit} className="space-y-4" noValidate>
             {dialog === "account" && (
               <>
                 <label className="block text-sm">
                   Account code
                   <Input
-                    aria-label="Money account code"
+                    {...fe.field("code")} aria-label="Money account code"
                     value={newAccount.code}
                     onChange={(e) => setNewAccount((v) => ({ ...v, code: e.target.value }))}
                     required
                   />
-                </label>
+                {fe.error("code")}</label>
                 <label className="block text-sm">
                   Account name
                   <Input
-                    aria-label="Money account name"
+                    {...fe.field("name")} aria-label="Money account name"
                     value={newAccount.name}
                     onChange={(e) => setNewAccount((v) => ({ ...v, name: e.target.value }))}
                     required
                   />
-                </label>
+                {fe.error("name")}</label>
               </>
             )}
             {dialog === "transaction" && (
@@ -608,7 +674,7 @@ export function BankingPanel({
                 <label>
                   From account
                   <select
-                    aria-label="Money movement from"
+                    {...fe.field("accountId")} aria-label="Money movement from"
                     value={transaction.accountId}
                     onChange={(e) =>
                       setTransaction((v) => ({
@@ -625,11 +691,11 @@ export function BankingPanel({
                       </option>
                     ))}
                   </select>
-                </label>
+                {fe.error("accountId")}</label>
                 <label>
                   {transaction.kind === "transfer" ? "To account" : "Expense account"}
                   <select
-                    aria-label="Money movement counter account"
+                    {...fe.field("counterAccountId")} aria-label="Money movement counter account"
                     value={transaction.counterAccountId}
                     onChange={(e) =>
                       setTransaction((v) => ({ ...v, counterAccountId: e.target.value }))
@@ -643,11 +709,11 @@ export function BankingPanel({
                       </option>
                     ))}
                   </select>
-                </label>
+                {fe.error("counterAccountId")}</label>
                 <label>
                   Amount
                   <Input
-                    aria-label="Money movement amount"
+                    {...fe.field("amount")} aria-label="Money movement amount"
                     type="number"
                     min="0.01"
                     step="0.01"
@@ -657,26 +723,26 @@ export function BankingPanel({
                     }
                     required
                   />
-                </label>
+                {fe.error("amount")}</label>
                 <label>
                   Date
                   <Input
-                    aria-label="Money movement date"
+                    {...fe.field("date")} aria-label="Money movement date"
                     type="date"
                     value={transaction.date}
                     onChange={(e) => setTransaction((v) => ({ ...v, date: e.target.value }))}
                     required
                   />
-                </label>
+                {fe.error("date")}</label>
                 <label>
                   Reference
                   <Input
-                    aria-label="Money movement reference"
+                    {...fe.field("reference")} aria-label="Money movement reference"
                     value={transaction.reference}
                     onChange={(e) => setTransaction((v) => ({ ...v, reference: e.target.value }))}
                     maxLength={120}
                   />
-                </label>
+                {fe.error("reference")}</label>
               </div>
             )}
             {dialog === "import" && (
@@ -764,7 +830,7 @@ export function BankingPanel({
                   <label>
                     Money account
                     <select
-                      aria-label="Statement account"
+                      {...fe.field("accountId")} aria-label="Statement account"
                       value={statement.accountId}
                       onChange={(e) => setStatement((v) => ({ ...v, accountId: e.target.value }))}
                       required
@@ -775,41 +841,41 @@ export function BankingPanel({
                         </option>
                       ))}
                     </select>
-                  </label>
+                  {fe.error("accountId")}</label>
                   <label>
                     Statement name
                     <Input
-                      value={statement.name}
+                      {...fe.field("name")} value={statement.name}
                       onChange={(e) => setStatement((v) => ({ ...v, name: e.target.value }))}
                       required
                     />
-                  </label>
+                  {fe.error("name")}</label>
                   <label>
                     From
                     <Input
                       type="date"
-                      aria-label="Statement from date"
+                      {...fe.field("from")} aria-label="Statement from date"
                       value={statement.from}
                       max={statement.to}
                       onChange={(e) => setStatement((v) => ({ ...v, from: e.target.value }))}
                       required
                     />
-                  </label>
+                  {fe.error("from")}</label>
                   <label>
                     To
                     <Input
                       type="date"
-                      aria-label="Statement to date"
+                      {...fe.field("to")} aria-label="Statement to date"
                       value={statement.to}
                       min={statement.from}
                       onChange={(e) => setStatement((v) => ({ ...v, to: e.target.value }))}
                       required
                     />
-                  </label>
+                  {fe.error("to")}</label>
                   <label>
                     Opening balance
                     <Input
-                      aria-label="Statement opening balance"
+                      {...fe.field("openingBalance")} aria-label="Statement opening balance"
                       type="number"
                       step="0.01"
                       value={statement.openingBalance}
@@ -818,11 +884,11 @@ export function BankingPanel({
                       }
                       required
                     />
-                  </label>
+                  {fe.error("openingBalance")}</label>
                   <label>
                     Closing balance
                     <Input
-                      aria-label="Statement closing balance"
+                      {...fe.field("closingBalance")} aria-label="Statement closing balance"
                       type="number"
                       step="0.01"
                       value={statement.closingBalance}
@@ -831,7 +897,7 @@ export function BankingPanel({
                       }
                       required
                     />
-                  </label>
+                  {fe.error("closingBalance")}</label>
                 </div>
               </>
             )}
@@ -840,6 +906,7 @@ export function BankingPanel({
                 {error}
               </p>
             )}
+            {fe.summary}
             <Button
               type="submit"
               disabled={busy || fileBusy || (dialog === "import" && !rows.length)}
@@ -854,6 +921,16 @@ export function BankingPanel({
           </form>
         </DialogContent>
       </Dialog>
+      <PostingConfirm
+        open={confirm !== null}
+        title={confirm?.title ?? ""}
+        {...(confirm?.description ? { description: confirm.description } : {})}
+        rows={confirm?.rows ?? []}
+        confirmLabel={confirm?.label ?? "Confirm"}
+        busy={busy}
+        onConfirm={() => void confirm?.run()}
+        onCancel={() => setConfirm(null)}
+      />
     </>
   );
 }

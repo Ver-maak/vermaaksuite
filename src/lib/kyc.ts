@@ -12,7 +12,7 @@ export const kycDetailsSchema = z.object({
 export const kycSchema = z.object({ organisationId: z.string().uuid(), details: kycDetailsSchema, declare: z.boolean() }).superRefine((value, ctx) => {
   if (!value.declare) return
   for (const field of ['legal_name', 'business_type', 'registered_address', 'city', 'country', 'contact_name', 'contact_email', 'contact_phone'] as const) {
-    if (!value.details[field]) ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Complete business and contact details before declaring.', path: ['details', field] })
+    if (!value.details[field]) ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Required before you can declare', path: ['details', field] })
   }
 })
 export type KycDetails = z.infer<typeof kycDetailsSchema>

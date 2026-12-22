@@ -32,6 +32,9 @@ export const booksScopeSchema = z.object({
   organisationId: z.string().uuid(),
   legalEntityId: z.string().uuid(),
 });
+export const booksSetupSchema = booksScopeSchema.extend({
+  startMonth: z.coerce.number().int().min(1).max(12).default(1),
+});
 export const customerSchema = z.object({
   organisationId: z.string().uuid(),
   id: z.string().uuid().optional(),
@@ -43,8 +46,8 @@ export const customerSchema = z.object({
   billingAddress: z.string().trim().max(500),
 });
 export const invoiceLineSchema = z.object({
-  description: z.string().trim().min(1).max(300),
-  revenueAccountId: z.string().uuid(),
+  description: z.string().trim().min(1, "Describe the product or service").max(300),
+  revenueAccountId: z.string().uuid({ message: "Choose a revenue account" }),
   quantity: z.coerce.number().finite().positive().max(1_000_000_000),
   unitPrice: amount(1_000_000_000_000),
   discountRate: amount(100).default(0),
@@ -53,7 +56,8 @@ export const invoiceLineSchema = z.object({
 export const invoiceSchema = booksScopeSchema
   .extend({
     id: z.string().uuid().optional(),
-    customerId: z.string().uuid(),
+    idempotencyKey: z.string().uuid().optional(),
+    customerId: z.string().uuid({ message: "Select a customer" }),
     issueDate: dateString,
     dueDate: dateString,
     customerReference: z.string().trim().max(120),
@@ -67,9 +71,9 @@ export const invoiceSchema = booksScopeSchema
   });
 export const receiptSchema = booksScopeSchema.extend({
   invoiceId: z.string().uuid(),
-  amount: z.coerce.number().finite().positive(),
+  amount: z.coerce.number().finite().positive("Enter an amount greater than zero"),
   paymentDate: dateString,
-  depositAccountId: z.string().uuid(),
+  depositAccountId: z.string().uuid({ message: "Choose the account the money went into" }),
   reference: z.string().trim().max(120),
   idempotencyKey: z.string().uuid(),
 });
@@ -92,7 +96,7 @@ export const accountSchema = booksScopeSchema.extend({
     .string()
     .trim()
     .toUpperCase()
-    .regex(/^[A-Z0-9][A-Z0-9._-]{0,19}$/),
+    .regex(/^[A-Z0-9][A-Z0-9._-]{0,19}$/, "Use up to 20 letters, numbers, dots or hyphens"),
   name: z.string().trim().min(2).max(120),
   accountType: z.enum(accountTypes),
   parentId: z.union([z.literal(""), z.string().uuid()]).default(""),
@@ -103,7 +107,7 @@ export const taxRateSchema = booksScopeSchema
       .string()
       .trim()
       .toUpperCase()
-      .regex(/^[A-Z][A-Z0-9_]{1,19}$/),
+      .regex(/^[A-Z][A-Z0-9_]{1,19}$/, "Start with a letter; use 2–20 letters, numbers or underscores"),
     name: z.string().trim().min(2).max(120),
     rate: amount(100),
     effectiveFrom: dateString,
@@ -115,7 +119,7 @@ export const taxRateSchema = booksScopeSchema
   });
 export const reverseSchema = booksScopeSchema.extend({
   invoiceId: z.string().uuid(),
-  reason: z.string().trim().min(5).max(500),
+  reason: z.string().trim().min(5, "Give a reason of at least 5 characters").max(500),
 });
 
 export type InvoiceInput = z.infer<typeof invoiceSchema>;
@@ -157,8 +161,41 @@ export function calculateInvoiceTotals(
 export function formatMoney(value: number, currency = "UGX") {
   return `${currency} ${new Intl.NumberFormat("en-UG", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)}`;
 }
-export function dateToday() {
-  return new Date().toISOString().slice(0, 10);
+/** Today's date (YYYY-MM-DD) in the given time zone; defaults to the product's home zone. */
+export function dateToday(timeZone = "Africa/Kampala", now: Date = new Date()) {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(now);
+  } catch {
+    return now.toISOString().slice(0, 10);
+  }
+}
+export const monthNames = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+] as const;
+/** First and last day of the financial year containing `today`, for a year starting in `startMonth`. */
+export function financialYearRange(today: string, startMonth: number) {
+  const year = Number(today.slice(0, 4));
+  const month = Number(today.slice(5, 7));
+  const startYear = month >= startMonth ? year : year - 1;
+  const from = `${startYear}-${String(startMonth).padStart(2, "0")}-01`;
+  const end = new Date(Date.UTC(startYear + 1, startMonth - 1, 0));
+  return { from, to: end.toISOString().slice(0, 10) };
 }
 export function addDays(value: string, days: number) {
   const date = new Date(`${value}T00:00:00Z`);

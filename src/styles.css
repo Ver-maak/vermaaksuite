@@ -362,3 +362,21 @@ a.app-tile { color:var(--foreground); }
 .purchase-line legend { font-size:11px; color:var(--muted-foreground); padding-right:10px; }
 .finance-form-grid input { width:100%; min-width:0; }
 @media(max-width:600px) { .finance-form-grid { grid-template-columns:1fr; }.finance-toolbar { align-items:stretch; }.finance-segments { gap:2px; }.finance-summary { gap:14px 22px; }.finance-summary>span { flex:1 1 140px; }.finance-toolbar button { white-space:normal; height:auto; min-height:36px; }.finance-toolbar>select { width:100%; } }
+
+/* Phase 1: field-level errors, posting confirmation, balances */
+.field-error { display:block; margin-top:4px; color:var(--destructive); font-size:12px; font-weight:500; line-height:1.4; }
+[aria-invalid="true"] { border-color:var(--destructive) !important; }
+.confirm-list { display:grid; gap:8px; margin:4px 0 8px; padding:14px 16px; border:1px solid var(--border); border-radius:8px; background:var(--muted); }
+.confirm-list div { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; font-size:13px; }
+.confirm-list dt { color:var(--muted-foreground); }
+.confirm-list dd { font-weight:600; text-align:right; overflow-wrap:anywhere; }
+.books-metrics { grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); }
+.books-setup-month { display:flex; flex-direction:column; gap:7px; max-width:260px; margin:0 auto 16px; font-size:12px; font-weight:500; text-align:left; }
+.application-entry .application-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:18px; }
+.sidebar-apps .app-hint { display:block; padding:.35rem .75rem; font-size:.75rem; opacity:.7; }
+.your-apps { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:.75rem; }
+.add-app-page { max-width:520px; margin:48px auto; padding:32px 24px; text-align:center; border:1px solid var(--border); border-radius:12px; background:var(--card); }
+.add-app-page .app-tile-icon { margin:0 auto 14px; }
+.add-app-page h2 { font-size:20px; font-weight:600; margin-bottom:8px; }
+.add-app-page p { font-size:13px; color:var(--muted-foreground); margin-bottom:18px; }
+.books-overview-grid > * { min-width:0; }

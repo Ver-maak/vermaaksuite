@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { financeOptions } from "@/lib/books-finance.queries";
 import { booksFinanceAction } from "@/lib/books-finance.functions";
 import { financeActionSchema, type FinanceAction } from "@/lib/books-finance";
+import { readError } from "@/lib/form-errors";
 import { PurchasesPanel } from "./purchases-panel";
 import { BankingPanel } from "./banking-panel";
 import { FinancialReports } from "./financial-reports";
@@ -71,8 +72,12 @@ export function BooksFinancePanel({
       );
       return result;
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : "Unable to save Books records";
-      setError(message);
+      const failure = readError(cause, "Unable to save Books records");
+      setError(
+        [failure.message, ...Object.values(failure.fields)]
+          .filter((text, index, all) => text && all.indexOf(text) === index)
+          .join(" "),
+      );
       throw cause;
     } finally {
       setBusy(false);

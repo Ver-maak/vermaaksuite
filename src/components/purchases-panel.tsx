@@ -19,6 +19,8 @@ import { SupplierBillEditor, type BooksData, type FinanceExecute } from "./suppl
 import { saveCustomer } from "@/lib/books.functions";
 import { getSupplierBillDetail } from "@/lib/books-finance.functions";
 import { customerSchema, formatMoney } from "@/lib/books";
+import { useFormErrors } from "@/hooks/use-form-errors";
+import { PostingConfirm } from "./posting-confirm";
 import type { BillDetail, FinanceWorkspace, PurchasePayload } from "@/lib/books-finance";
 export function PurchasesPanel({
   organisationId,
@@ -59,6 +61,8 @@ export function PurchasesPanel({
     billingAddress: "",
   });
   const [error, setError] = useState("");
+  const fe = useFormErrors();
+  const [approving, setApproving] = useState<FinanceWorkspace["orders"][number] | null>(null);
   const [loading, setLoading] = useState(false);
   const fetchDetail = useServerFn(getSupplierBillDetail);
   const addSupplier = useServerFn(saveCustomer);
@@ -77,17 +81,16 @@ export function PurchasesPanel({
   }
   async function saveSupplier(event: React.FormEvent) {
     event.preventDefault();
+    const valid = fe.check(customerSchema, { organisationId, ...supplier, kind: "supplier" });
+    if (!valid) return;
     setLoading(true);
-    setError("");
     try {
-      await addSupplier({
-        data: customerSchema.parse({ organisationId, ...supplier, kind: "supplier" }),
-      });
+      await addSupplier({ data: valid });
       await refresh();
       setSupplierOpen(false);
       setSupplier({ name: "", email: "", telephone: "", taxId: "", billingAddress: "" });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to save supplier");
+      fe.fail(cause, "Unable to save supplier");
     } finally {
       setLoading(false);
     }
@@ -260,14 +263,7 @@ export function PurchasesPanel({
                             size="sm"
                             variant="outline"
                             disabled={busy}
-                            onClick={() =>
-                              void execute({
-                                organisationId,
-                                legalEntityId,
-                                action: "approveOrder",
-                                id: o.id,
-                              }).catch(() => {})
-                            }
+                            onClick={() => setApproving(o)}
                           >
                             <Check />
                             Approve
@@ -380,11 +376,43 @@ export function PurchasesPanel({
           onClose={() => setEditor(null)}
         />
       )}
-      <Dialog open={supplierOpen} onOpenChange={setSupplierOpen}>
+      <PostingConfirm
+        open={approving !== null}
+        title="Approve this purchase order?"
+        description="An approved order can be turned into a supplier bill. Approval cannot be withdrawn."
+        rows={
+          approving
+            ? [
+                { label: "Order date", value: approving.order_date },
+                {
+                  label: "Supplier",
+                  value: base.customers.find((p) => p.id === approving.supplier_id)?.name ?? "—",
+                },
+                { label: "Total", value: formatMoney(approving.total, currency) },
+              ]
+            : []
+        }
+        confirmLabel="Approve order"
+        busy={busy}
+        onConfirm={() => {
+          if (!approving) return;
+          void execute({ organisationId, legalEntityId, action: "approveOrder", id: approving.id })
+            .catch(() => {})
+            .finally(() => setApproving(null));
+        }}
+        onCancel={() => setApproving(null)}
+      />
+      <Dialog
+        open={supplierOpen}
+        onOpenChange={(value) => {
+          fe.clear();
+          setSupplierOpen(value);
+        }}
+      >
         <DialogContent>
           <DialogTitle>Add supplier</DialogTitle>
           <DialogDescription>Shared business directory</DialogDescription>
-          <form onSubmit={saveSupplier} className="space-y-4">
+          <form onSubmit={saveSupplier} className="space-y-4" noValidate>
             {[
               { key: "name", label: "Supplier name" },
               { key: "email", label: "Email" },
@@ -396,18 +424,16 @@ export function PurchasesPanel({
                 {field.label}
                 <Input
                   aria-label={field.label}
+                  {...fe.field(field.key)}
                   value={supplier[field.key as keyof typeof supplier]}
                   type={field.key === "email" ? "email" : "text"}
                   required={field.key === "name"}
                   onChange={(e) => setSupplier((v) => ({ ...v, [field.key]: e.target.value }))}
                 />
+                {fe.error(field.key)}
               </label>
             ))}
-            {error && (
-              <p role="alert" className="form-error">
-                {error}
-              </p>
-            )}
+            {fe.summary}
             <Button disabled={loading} type="submit">
               <Plus />
               Save supplier

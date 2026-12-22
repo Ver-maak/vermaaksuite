@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -15,6 +15,8 @@ import {
   CircleCheck,
   WalletCards,
   ShieldCheck,
+  CalendarPlus,
+  HandCoins,
 } from "lucide-react";
 import type { accountTypes } from "@/lib/books";
 import { Button } from "@/components/ui/button";
@@ -24,6 +26,7 @@ import { booksOptions } from "@/lib/books.queries";
 import {
   createBooksAccount,
   initialiseBooks,
+  openNextFinancialYear,
   saveBooksSettings,
   saveCustomer,
   saveTaxRate,
@@ -33,12 +36,17 @@ import {
   accountTypeLabels,
   booksSettingsSchema,
   customerSchema,
-  dateToday,
+  addDays,
+  financialYearRange,
   formatMoney,
+  monthNames,
   taxRateSchema,
 } from "@/lib/books";
 import { InvoiceEditor } from "./invoice-editor";
 import { BooksFinancePanel } from "./books-finance-panel";
+import { BooksZone, useBooksToday } from "./books-zone";
+import { PostingConfirm } from "./posting-confirm";
+import { useFormErrors } from "@/hooks/use-form-errors";
 import type { Tables } from "@/integrations/supabase/types";
 
 type Tab =
@@ -54,10 +62,12 @@ type Tab =
 export function BooksPanel({
   organisationId,
   organisationName,
+  timeZone,
   entities,
 }: {
   organisationId: string;
   organisationName: string;
+  timeZone: string;
   entities: Tables<"legal_entities">[];
 }) {
   const [legalEntityId, setLegalEntityId] = useState(entities[0]?.id ?? "");
@@ -70,6 +80,7 @@ export function BooksPanel({
       </div>
     );
   return (
+    <BooksZone.Provider value={timeZone}>
     <div className="books-shell">
       <div className="books-context">
         <span>
@@ -97,6 +108,7 @@ export function BooksPanel({
         }
       />
     </div>
+    </BooksZone.Provider>
   );
 }
 function BooksEntity({
@@ -108,11 +120,23 @@ function BooksEntity({
   legalEntityId: string;
   currency: string;
 }) {
-  const year = new Date().getUTCFullYear();
+  const today = useBooksToday();
+  const fe = useFormErrors();
+  const year = today.slice(0, 4);
   const [tab, setTab] = useState<Tab>("overview");
   const [from, setFrom] = useState(`${year}-01-01`);
   const [to, setTo] = useState(`${year}-12-31`);
   const { data } = useSuspenseQuery(booksOptions(organisationId, legalEntityId, from, to));
+  const startMonth = data.settings?.financial_year_start_month ?? 1;
+  // Reports default to the entity's own financial year when it does not start in January.
+  useEffect(() => {
+    if (startMonth === 1) return;
+    const range = financialYearRange(today, startMonth);
+    setFrom(range.from);
+    setTo(range.to);
+  }, [startMonth, today]);
+  const [setupMonth, setSetupMonth] = useState(1);
+  const [yearConfirm, setYearConfirm] = useState(false);
   const [invoiceId, setInvoiceId] = useState<string | null>(null);
   const [invoiceOpen, setInvoiceOpen] = useState(false);
   const [dialog, setDialog] = useState<"customer" | "account" | "tax" | "settings" | null>(null);
@@ -136,7 +160,7 @@ function BooksEntity({
     code: "",
     name: "",
     rate: 18,
-    effectiveFrom: dateToday(),
+    effectiveFrom: today,
     effectiveTo: "",
   });
   const [settings, setSettings] = useState({
@@ -147,6 +171,7 @@ function BooksEntity({
   });
   const queryClient = useQueryClient();
   const setup = useServerFn(initialiseBooks);
+  const openYear = useServerFn(openNextFinancialYear);
   const addCustomer = useServerFn(saveCustomer);
   const addAccount = useServerFn(createBooksAccount);
   const addTax = useServerFn(saveTaxRate);
@@ -162,6 +187,7 @@ function BooksEntity({
   };
   function openDialog(value: typeof dialog) {
     setError("");
+    fe.clear();
     if (value === "settings")
       setSettings({
         invoicePrefix: data.settings?.invoice_prefix ?? "INV-",
@@ -175,7 +201,7 @@ function BooksEntity({
     setBusy(true);
     setError("");
     try {
-      await setup({ data: { organisationId, legalEntityId } });
+      await setup({ data: { organisationId, legalEntityId, startMonth: setupMonth } });
       await refresh();
       toast.success("Books is ready with a chart of accounts and open periods");
     } catch (cause) {
@@ -186,35 +212,62 @@ function BooksEntity({
   }
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    const run =
+      dialog === "customer"
+        ? (() => {
+            const valid = fe.check(customerSchema, { organisationId, ...customer });
+            return valid && (() => addCustomer({ data: valid }));
+          })()
+        : dialog === "account"
+          ? (() => {
+              const valid = fe.check(accountSchema, { organisationId, legalEntityId, ...account });
+              return valid && (() => addAccount({ data: valid }));
+            })()
+          : dialog === "tax"
+            ? (() => {
+                const valid = fe.check(taxRateSchema, { organisationId, legalEntityId, ...tax });
+                return valid && (() => addTax({ data: valid }));
+              })()
+            : (() => {
+                const valid = fe.check(booksSettingsSchema, {
+                  organisationId,
+                  legalEntityId,
+                  ...settings,
+                });
+                return valid && (() => saveSettings({ data: valid }));
+              })();
+    if (!run) return;
     setBusy(true);
-    setError("");
     try {
-      if (dialog === "customer") {
-        await addCustomer({ data: customerSchema.parse({ organisationId, ...customer }) });
-        toast.success("Customer added to the shared directory");
-      }
-      if (dialog === "account") {
-        await addAccount({
-          data: accountSchema.parse({ organisationId, legalEntityId, ...account }),
-        });
-        toast.success("Account added");
-      }
-      if (dialog === "tax") {
-        await addTax({ data: taxRateSchema.parse({ organisationId, legalEntityId, ...tax }) });
-        toast.success("Tax rate added");
-      }
-      if (dialog === "settings") {
-        await saveSettings({
-          data: booksSettingsSchema.parse({ organisationId, legalEntityId, ...settings }),
-        });
-        toast.success("Books settings saved");
-      }
+      await run();
+      toast.success(
+        dialog === "customer"
+          ? "Customer added to the shared directory"
+          : dialog === "account"
+            ? "Account added"
+            : dialog === "tax"
+              ? "Tax rate added"
+              : "Books settings saved",
+      );
       setDialog(null);
       await refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to save");
+      fe.fail(cause, "Unable to save");
     } finally {
       setBusy(false);
+    }
+  }
+  async function openNextYear() {
+    setBusy(true);
+    try {
+      await openYear({ data: { organisationId, legalEntityId } });
+      await refresh();
+      toast.success("Next financial year opened with 12 monthly periods");
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "Unable to open the next year");
+    } finally {
+      setBusy(false);
+      setYearConfirm(false);
     }
   }
   if (!data.settings)
@@ -242,6 +295,22 @@ function BooksEntity({
             No EFRIS integration is configured or implied
           </span>
         </div>
+        {data.canManage && (
+          <label className="books-setup-month">
+            Financial year starts in
+            <select
+              aria-label="Financial year start month"
+              value={setupMonth}
+              onChange={(event) => setSetupMonth(Number(event.target.value))}
+            >
+              {monthNames.map((name, index) => (
+                <option key={name} value={index + 1}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {data.canManage ? (
           <Button disabled={busy} onClick={initialise}>
             {busy ? <LoaderCircle className="animate-spin" /> : <Plus />}Set up Books
@@ -262,7 +331,9 @@ function BooksEntity({
   const outstanding = data.invoices.filter(
     (invoice) => invoice.status === "issued" && invoice.total > invoice.amount_paid,
   );
-  const overdue = outstanding.filter((invoice) => invoice.due_date < dateToday());
+  const overdue = outstanding.filter((invoice) => invoice.due_date < today);
+  const latestYear = [...data.years].sort((a, b) => b.ends_on.localeCompare(a.ends_on))[0];
+  const nextYearOpen = data.years.some((item) => item.starts_on > today);
   const visibleInvoices = data.invoices.filter((invoice) =>
     `${invoice.invoice_number ?? "draft"} ${data.customers.find((customer) => customer.id === invoice.customer_id)?.name ?? ""}`
       .toLowerCase()
@@ -398,25 +469,31 @@ function BooksEntity({
                 label: "Revenue",
                 value: data.report.metrics.revenue,
                 icon: ArrowUpRight,
-                detail: "Posted income",
+                detail: `Posted income · ${from} to ${to}`,
               },
               {
                 label: "Expenses",
                 value: data.report.metrics.expenses,
                 icon: FileChartColumn,
-                detail: "Posted costs",
+                detail: `Posted costs · ${from} to ${to}`,
               },
               {
                 label: "Cash & bank",
                 value: data.report.metrics.cash,
                 icon: Landmark,
-                detail: "Receipt accounts",
+                detail: `Balance as at ${to} · all money accounts`,
               },
               {
-                label: "Receivables",
+                label: "Owed to you",
                 value: data.report.metrics.receivables,
                 icon: WalletCards,
-                detail: `${outstanding.length} outstanding`,
+                detail: `Receivables as at ${to}`,
+              },
+              {
+                label: "You owe",
+                value: data.report.metrics.payables,
+                icon: HandCoins,
+                detail: `Payables as at ${to}`,
               },
             ].map(({ label, value, icon: Icon, detail }) => (
               <article className="books-metric" key={label}>
@@ -771,11 +848,26 @@ function BooksEntity({
                 <dt>Functional currency</dt>
                 <dd>{currency}</dd>
               </div>
+              <div>
+                <dt>Financial year starts in</dt>
+                <dd>{monthNames[startMonth - 1] ?? "January"}</dd>
+              </div>
             </dl>
           </section>
           <section>
             <div className="section-title">
               <h2>Financial years & periods</h2>
+              {data.canManage && latestYear && (
+                <Button
+                  variant="outline"
+                  disabled={busy || nextYearOpen}
+                  title={nextYearOpen ? "The next financial year is already open" : undefined}
+                  onClick={() => setYearConfirm(true)}
+                >
+                  <CalendarPlus />
+                  Open next year
+                </Button>
+              )}
             </div>
             {data.years.map((year) => (
               <div className="financial-year" key={year.id}>
@@ -788,7 +880,8 @@ function BooksEntity({
             ))}
             <p className="section-note">
               {data.periods.filter((period) => period.status === "open").length} open monthly
-              periods. Posting outside an open period is rejected.
+              periods. Posting outside an open period is rejected. The next year opens
+              automatically when the current one has 60 days or less left.
             </p>
           </section>
         </div>
@@ -803,6 +896,23 @@ function BooksEntity({
           onClose={() => setInvoiceOpen(false)}
         />
       )}
+      <PostingConfirm
+        open={yearConfirm}
+        title="Open the next financial year?"
+        description="This adds the year and its 12 monthly periods. A financial year cannot be removed once opened."
+        rows={
+          latestYear
+            ? [
+                { label: "Starts on", value: addDays(latestYear.ends_on, 1) },
+                { label: "Follows", value: `${latestYear.name} (ends ${latestYear.ends_on})` },
+              ]
+            : []
+        }
+        confirmLabel="Open year"
+        busy={busy}
+        onConfirm={() => void openNextYear()}
+        onCancel={() => setYearConfirm(false)}
+      />
       <Dialog
         open={dialog !== null}
         onOpenChange={(value) => {
@@ -828,7 +938,7 @@ function BooksEntity({
                   ? "Changes affect future documents; posted journals never change."
                   : "Custom accounts are available to this legal entity only."}
           </DialogDescription>
-          <form className="platform-form" onSubmit={submit}>
+          <form className="platform-form" onSubmit={submit} noValidate>
             {dialog === "customer" && (
               <>
                 <label>
@@ -838,49 +948,49 @@ function BooksEntity({
                     required
                     minLength={2}
                     maxLength={160}
-                    value={customer.name}
+                    {...fe.field("name")} value={customer.name}
                     onChange={(event) => setCustomer({ ...customer, name: event.target.value })}
                   />
-                </label>
+                {fe.error("name")}</label>
                 <div className="books-form-grid">
                   <label>
                     Email
                     <Input
                       type="email"
                       maxLength={254}
-                      value={customer.email}
+                      {...fe.field("email")} value={customer.email}
                       onChange={(event) => setCustomer({ ...customer, email: event.target.value })}
                     />
-                  </label>
+                  {fe.error("email")}</label>
                   <label>
                     Telephone
                     <Input
                       maxLength={40}
-                      value={customer.telephone}
+                      {...fe.field("telephone")} value={customer.telephone}
                       onChange={(event) =>
                         setCustomer({ ...customer, telephone: event.target.value })
                       }
                     />
-                  </label>
+                  {fe.error("telephone")}</label>
                 </div>
                 <label>
                   Tax identification number
                   <Input
                     maxLength={80}
-                    value={customer.taxId}
+                    {...fe.field("taxId")} value={customer.taxId}
                     onChange={(event) => setCustomer({ ...customer, taxId: event.target.value })}
                   />
-                </label>
+                {fe.error("taxId")}</label>
                 <label>
                   Billing address
                   <textarea
                     maxLength={500}
-                    value={customer.billingAddress}
+                    {...fe.field("billingAddress")} value={customer.billingAddress}
                     onChange={(event) =>
                       setCustomer({ ...customer, billingAddress: event.target.value })
                     }
                   />
-                </label>
+                {fe.error("billingAddress")}</label>
               </>
             )}
             {dialog === "account" && (
@@ -892,17 +1002,17 @@ function BooksEntity({
                       autoFocus
                       required
                       maxLength={20}
-                      value={account.code}
+                      {...fe.field("code")} value={account.code}
                       onChange={(event) =>
                         setAccount({ ...account, code: event.target.value.toUpperCase() })
                       }
                       placeholder="e.g. 4200"
                     />
-                  </label>
+                  {fe.error("code")}</label>
                   <label>
                     Classification
                     <select
-                      value={account.accountType}
+                      {...fe.field("accountType")} value={account.accountType}
                       onChange={(event) =>
                         setAccount({
                           ...account,
@@ -916,7 +1026,7 @@ function BooksEntity({
                         </option>
                       ))}
                     </select>
-                  </label>
+                  {fe.error("accountType")}</label>
                 </div>
                 <label>
                   Account name
@@ -924,14 +1034,14 @@ function BooksEntity({
                     required
                     minLength={2}
                     maxLength={120}
-                    value={account.name}
+                    {...fe.field("name")} value={account.name}
                     onChange={(event) => setAccount({ ...account, name: event.target.value })}
                   />
-                </label>
+                {fe.error("name")}</label>
                 <label>
                   Parent account (optional)
                   <select
-                    value={account.parentId}
+                    {...fe.field("parentId")} value={account.parentId}
                     onChange={(event) => setAccount({ ...account, parentId: event.target.value })}
                   >
                     <option value="">No parent</option>
@@ -941,7 +1051,7 @@ function BooksEntity({
                       </option>
                     ))}
                   </select>
-                </label>
+                {fe.error("parentId")}</label>
               </>
             )}
             {dialog === "tax" && (
@@ -953,13 +1063,13 @@ function BooksEntity({
                       autoFocus
                       required
                       maxLength={20}
-                      value={tax.code}
+                      {...fe.field("code")} value={tax.code}
                       onChange={(event) =>
                         setTax({ ...tax, code: event.target.value.toUpperCase() })
                       }
                       placeholder="e.g. VAT12"
                     />
-                  </label>
+                  {fe.error("code")}</label>
                   <label>
                     Rate %
                     <Input
@@ -968,10 +1078,10 @@ function BooksEntity({
                       min="0"
                       max="100"
                       step="0.0001"
-                      value={tax.rate}
+                      {...fe.field("rate")} value={tax.rate}
                       onChange={(event) => setTax({ ...tax, rate: Number(event.target.value) })}
                     />
-                  </label>
+                  {fe.error("rate")}</label>
                 </div>
                 <label>
                   Tax name
@@ -979,28 +1089,28 @@ function BooksEntity({
                     required
                     minLength={2}
                     maxLength={120}
-                    value={tax.name}
+                    {...fe.field("name")} value={tax.name}
                     onChange={(event) => setTax({ ...tax, name: event.target.value })}
                   />
-                </label>
+                {fe.error("name")}</label>
                 <div className="books-form-grid">
                   <label>
                     Effective from
                     <Input
                       type="date"
                       required
-                      value={tax.effectiveFrom}
+                      {...fe.field("effectiveFrom")} value={tax.effectiveFrom}
                       onChange={(event) => setTax({ ...tax, effectiveFrom: event.target.value })}
                     />
-                  </label>
+                  {fe.error("effectiveFrom")}</label>
                   <label>
                     Effective to (optional)
                     <Input
                       type="date"
-                      value={tax.effectiveTo}
+                      {...fe.field("effectiveTo")} value={tax.effectiveTo}
                       onChange={(event) => setTax({ ...tax, effectiveTo: event.target.value })}
                     />
-                  </label>
+                  {fe.error("effectiveTo")}</label>
                 </div>
               </>
             )}
@@ -1012,12 +1122,12 @@ function BooksEntity({
                     <Input
                       required
                       maxLength={10}
-                      value={settings.invoicePrefix}
+                      {...fe.field("invoicePrefix")} value={settings.invoicePrefix}
                       onChange={(event) =>
                         setSettings({ ...settings, invoicePrefix: event.target.value })
                       }
                     />
-                  </label>
+                  {fe.error("invoicePrefix")}</label>
                   <label>
                     Default payment terms (days)
                     <Input
@@ -1025,12 +1135,12 @@ function BooksEntity({
                       required
                       min="0"
                       max="365"
-                      value={settings.paymentTermsDays}
+                      {...fe.field("paymentTermsDays")} value={settings.paymentTermsDays}
                       onChange={(event) =>
                         setSettings({ ...settings, paymentTermsDays: Number(event.target.value) })
                       }
                     />
-                  </label>
+                  {fe.error("paymentTermsDays")}</label>
                 </div>
                 <label className="settings-checkbox">
                   <input
@@ -1048,12 +1158,12 @@ function BooksEntity({
                     <Input
                       required
                       maxLength={80}
-                      value={settings.taxRegistrationNumber}
+                      {...fe.field("taxRegistrationNumber")} value={settings.taxRegistrationNumber}
                       onChange={(event) =>
                         setSettings({ ...settings, taxRegistrationNumber: event.target.value })
                       }
                     />
-                  </label>
+                  {fe.error("taxRegistrationNumber")}</label>
                 )}
                 <p className="section-note">
                   This configures invoice tax calculations only. It does not enable or certify
@@ -1061,11 +1171,7 @@ function BooksEntity({
                 </p>
               </>
             )}
-            {error && (
-              <p className="form-error" role="alert">
-                {error}
-              </p>
-            )}
+            {fe.summary}
             <div className="form-actions">
               <Button type="button" variant="outline" onClick={() => setDialog(null)}>
                 Cancel
@@ -1091,6 +1197,7 @@ function InvoiceTable({
   currency: string;
   onOpen: (id: string) => void;
 }) {
+  const today = useBooksToday();
   return (
     <div className="data-table-wrap">
       <table className="data-table">
@@ -1114,7 +1221,7 @@ function InvoiceTable({
                   ? "Draft"
                   : invoice.payment_status === "paid"
                     ? "Paid"
-                    : invoice.due_date < dateToday()
+                    : invoice.due_date < today
                       ? "Overdue"
                       : invoice.payment_status === "partially_paid"
                         ? "Partly paid"

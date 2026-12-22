@@ -40,3 +40,5 @@ use the editor.
 - Keep the application directory in one shared catalogue; unreleased domains must remain non-operational coming-soon entries.
 - Books owns legal-entity-scoped double-entry records; all financial mutations use transactional database functions, and reports must derive only from immutable posted journals.
 - Keep purchases, banking and financial statements in focused Books modules sharing the existing ledger; decimal line calculations, organisation-locked writes and one-to-one statement matches preserve financial consistency.
+- Validate every form through the shared field-error hook and confirm irreversible actions through the shared posting confirmation; raw validation output must never reach users and nothing irreversible runs on a single click.
+- Keep each member's dashboard application list in its own per-user table, changed only through database functions; what a member sees must not alter what the organisation or other members can use.

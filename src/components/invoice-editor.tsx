@@ -10,7 +10,6 @@ import { postInvoice, recordReceipt, reverseInvoice, saveInvoice } from "@/lib/b
 import {
   addDays,
   calculateInvoiceTotals,
-  dateToday,
   formatMoney,
   invoiceSchema,
   receiptSchema,
@@ -18,6 +17,9 @@ import {
   type InvoiceLineInput,
 } from "@/lib/books";
 import type { getBooks } from "@/lib/books.functions";
+import { useFormErrors } from "@/hooks/use-form-errors";
+import { PostingConfirm, type ConfirmRow } from "./posting-confirm";
+import { useBooksToday } from "./books-zone";
 
 type BooksData = Awaited<ReturnType<typeof getBooks>>;
 type Props = {
@@ -37,6 +39,17 @@ export function InvoiceEditor({
   onClose,
 }: Props) {
   const existing = data.invoices.find((invoice) => invoice.id === invoiceId);
+  const today = useBooksToday();
+  const fe = useFormErrors();
+  // Keeps the saved draft so a retry after a failed posting updates it instead of creating another.
+  const [savedId, setSavedId] = useState<string | null>(existing?.id ?? null);
+  const [draftKey] = useState(() => crypto.randomUUID());
+  const [confirm, setConfirm] = useState<{
+    title: string;
+    label: string;
+    rows: ConfirmRow[];
+    run: () => Promise<void>;
+  } | null>(null);
   const readOnly = Boolean(existing && existing.status !== "draft");
   const revenueAccounts = data.accounts.filter(
     (account) => account.active && ["revenue", "other_income"].includes(account.account_type),
@@ -57,11 +70,11 @@ export function InvoiceEditor({
     taxRateId: "",
   });
   const [customerId, setCustomerId] = useState(
-    existing?.customer_id ?? data.customers[0]?.id ?? "",
+    existing?.customer_id ?? "",
   );
-  const [issueDate, setIssueDate] = useState(existing?.issue_date ?? dateToday());
+  const [issueDate, setIssueDate] = useState(existing?.issue_date ?? today);
   const [dueDate, setDueDate] = useState(
-    existing?.due_date ?? addDays(dateToday(), data.settings?.payment_terms_days ?? 30),
+    existing?.due_date ?? addDays(today, data.settings?.payment_terms_days ?? 30),
   );
   const [reference, setReference] = useState(existing?.customer_reference ?? "");
   const [notes, setNotes] = useState(existing?.notes ?? "");
@@ -81,12 +94,11 @@ export function InvoiceEditor({
       : [blankLine()],
   );
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [receiptAmount, setReceiptAmount] = useState(
     existing ? existing.total - existing.amount_paid : 0,
   );
-  const [receiptDate, setReceiptDate] = useState(dateToday());
+  const [receiptDate, setReceiptDate] = useState(today);
   const [depositAccountId, setDepositAccountId] = useState(
     depositAccounts.find((account) => account.system_key === "bank")?.id ??
       depositAccounts[0]?.id ??
@@ -120,80 +132,137 @@ export function InvoiceEditor({
       current.map((line, position) => (position === index ? { ...line, ...patch } : line)),
     );
   }
+  const customerName = (id: string) =>
+    data.customers.find((customer) => customer.id === id)?.name ?? "Customer";
   async function submit(postAfterSave: boolean) {
-    setBusy(true);
-    setError("");
-    try {
-      const parsed = invoiceSchema.parse({
-        organisationId,
-        legalEntityId,
-        ...(existing ? { id: existing.id } : {}),
-        customerId,
-        issueDate,
-        dueDate,
-        customerReference: reference,
-        notes,
-        taxMode,
-        lines,
-      });
-      const id = await save({ data: parsed });
-      if (postAfterSave) await post({ data: { organisationId, legalEntityId, invoiceId: id } });
-      await refresh();
-      toast.success(postAfterSave ? "Invoice posted to the ledger" : "Draft invoice saved");
-      onClose();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to save invoice");
-    } finally {
-      setBusy(false);
-    }
+    const parsed = fe.check(invoiceSchema, {
+      organisationId,
+      legalEntityId,
+      ...(savedId ? { id: savedId } : {}),
+      idempotencyKey: draftKey,
+      customerId,
+      issueDate,
+      dueDate,
+      customerReference: reference,
+      notes,
+      taxMode,
+      lines,
+    });
+    if (!parsed) return;
+    const run = async () => {
+      setBusy(true);
+      let saved = false;
+      try {
+        const id = await save({ data: parsed });
+        saved = true;
+        setSavedId(id);
+        if (postAfterSave) await post({ data: { organisationId, legalEntityId, invoiceId: id } });
+        await refresh();
+        toast.success(postAfterSave ? "Invoice posted to the ledger" : "Draft invoice saved");
+        onClose();
+      } catch (cause) {
+        if (saved) {
+          await refresh();
+          fe.fail(
+            new Error(
+              `Your invoice was saved as a draft but could not be posted: ${cause instanceof Error ? cause.message : "please try again"}. Correct this and try again — the same draft will be updated.`,
+            ),
+            "Unable to post invoice",
+          );
+        } else fe.fail(cause, "Unable to save invoice");
+      } finally {
+        setBusy(false);
+        setConfirm(null);
+      }
+    };
+    if (!postAfterSave) return run();
+    setConfirm({
+      title: "Post this invoice?",
+      label: "Post invoice",
+      rows: [
+        { label: "Invoice date", value: parsed.issueDate },
+        { label: "Customer", value: customerName(parsed.customerId) },
+        { label: "Total", value: formatMoney(totals.total, currency) },
+      ],
+      run,
+    });
   }
-  async function submitReceipt(event: React.FormEvent) {
+  function submitReceipt(event: React.FormEvent) {
     event.preventDefault();
     if (!existing) return;
-    setBusy(true);
-    setError("");
-    try {
-      const parsed = receiptSchema.parse({
-        organisationId,
-        legalEntityId,
-        invoiceId: existing.id,
-        amount: receiptAmount,
-        paymentDate: receiptDate,
-        depositAccountId,
-        reference: receiptReference,
-        idempotencyKey: receiptKey,
-      });
-      await receipt({ data: parsed });
-      await refresh();
-      toast.success("Receipt posted and allocated to the invoice");
-      onClose();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to record receipt");
-    } finally {
-      setBusy(false);
-    }
+    const parsed = fe.check(receiptSchema, {
+      organisationId,
+      legalEntityId,
+      invoiceId: existing.id,
+      amount: receiptAmount,
+      paymentDate: receiptDate,
+      depositAccountId,
+      reference: receiptReference,
+      idempotencyKey: receiptKey,
+    });
+    if (!parsed) return;
+    setConfirm({
+      title: "Record this payment received?",
+      label: "Record payment",
+      rows: [
+        { label: "Payment date", value: parsed.paymentDate },
+        { label: "Customer", value: customerName(existing.customer_id) },
+        { label: "Amount", value: formatMoney(parsed.amount, currency) },
+        {
+          label: "Deposit to",
+          value:
+            depositAccounts.find((account) => account.id === parsed.depositAccountId)?.name ?? "—",
+        },
+      ],
+      run: async () => {
+        setBusy(true);
+        try {
+          await receipt({ data: parsed });
+          await refresh();
+          toast.success("Receipt posted and allocated to the invoice");
+          onClose();
+        } catch (cause) {
+          fe.fail(cause, "Unable to record receipt");
+        } finally {
+          setBusy(false);
+          setConfirm(null);
+        }
+      },
+    });
   }
-  async function submitReverse(event: React.FormEvent) {
+  function submitReverse(event: React.FormEvent) {
     event.preventDefault();
     if (!existing) return;
-    setBusy(true);
-    setError("");
-    try {
-      const parsed = reverseSchema.parse({
-        organisationId,
-        legalEntityId,
-        invoiceId: existing.id,
-        reason,
-      });
-      await reverse({ data: parsed });
-      await refresh();
-      toast.success("Reversal journal posted");
-      onClose();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to reverse invoice");
-    } finally {
-      setBusy(false);
-    }
+    const parsed = fe.check(reverseSchema, {
+      organisationId,
+      legalEntityId,
+      invoiceId: existing.id,
+      reason,
+    });
+    if (!parsed) return;
+    setConfirm({
+      title: "Reverse this invoice?",
+      label: "Post reversal",
+      rows: [
+        { label: "Reversal date", value: today },
+        { label: "Customer", value: customerName(existing.customer_id) },
+        { label: "Total reversed", value: formatMoney(existing.total, currency) },
+      ],
+      run: async () => {
+        setBusy(true);
+        try {
+          await reverse({ data: parsed });
+          await refresh();
+          toast.success("Reversal journal posted");
+          onClose();
+        } catch (cause) {
+          fe.fail(cause, "Unable to reverse invoice");
+        } finally {
+          setBusy(false);
+          setConfirm(null);
+        }
+      },
+    });
   }
   return (
     <Dialog
@@ -287,20 +356,20 @@ export function InvoiceEditor({
                     onClick={() => {
                       setReceiptAmount(outstanding);
                       setReceiptOpen(true);
-                      setError("");
+                      fe.clear();
                     }}
                   >
                     <ReceiptText />
-                    Record customer receipt
+                    Record payment received
                   </Button>
                 ) : (
-                  <form onSubmit={submitReceipt} className="receipt-form">
-                    <h3>Record a receipt</h3>
+                  <form onSubmit={submitReceipt} className="receipt-form" noValidate>
+                    <h3>Record payment received</h3>
                     <div className="books-form-grid">
                       <label>
                         Amount
                         <Input
-                          aria-label="Receipt amount"
+                          {...fe.field("amount")} aria-label="Receipt amount"
                           type="number"
                           min="0.01"
                           max={outstanding}
@@ -309,21 +378,21 @@ export function InvoiceEditor({
                           value={receiptAmount}
                           onChange={(event) => setReceiptAmount(Number(event.target.value))}
                         />
-                      </label>
+                      {fe.error("amount")}</label>
                       <label>
                         Payment date
                         <Input
-                          aria-label="Receipt date"
+                          {...fe.field("paymentDate")} aria-label="Receipt date"
                           type="date"
                           required
                           value={receiptDate}
                           onChange={(event) => setReceiptDate(event.target.value)}
                         />
-                      </label>
+                      {fe.error("paymentDate")}</label>
                       <label>
                         Deposit to
                         <select
-                          aria-label="Deposit account"
+                          {...fe.field("depositAccountId")} aria-label="Deposit account"
                           value={depositAccountId}
                           onChange={(event) => setDepositAccountId(event.target.value)}
                           required
@@ -334,25 +403,25 @@ export function InvoiceEditor({
                             </option>
                           ))}
                         </select>
-                      </label>
+                      {fe.error("depositAccountId")}</label>
                       <label>
                         Reference
                         <Input
-                          aria-label="Receipt reference"
+                          {...fe.field("reference")} aria-label="Receipt reference"
                           maxLength={120}
                           value={receiptReference}
                           onChange={(event) => setReceiptReference(event.target.value)}
                           placeholder="Receipt or transaction reference"
                         />
-                      </label>
+                      {fe.error("reference")}</label>
                     </div>
                     <div className="form-actions">
                       <Button type="button" variant="outline" onClick={() => setReceiptOpen(false)}>
                         Cancel
                       </Button>
                       <Button disabled={busy} type="submit">
-                        {busy ? <LoaderCircle className="animate-spin" /> : <ReceiptText />}Post
-                        receipt
+                        {busy ? <LoaderCircle className="animate-spin" /> : <ReceiptText />}Record
+                        payment
                       </Button>
                     </div>
                   </form>
@@ -367,11 +436,11 @@ export function InvoiceEditor({
                     Reverse invoice
                   </Button>
                 ) : (
-                  <form onSubmit={submitReverse} className="platform-form">
+                  <form onSubmit={submitReverse} className="platform-form" noValidate>
                     <label>
                       Reason for reversal
                       <Input
-                        aria-label="Reversal reason"
+                        {...fe.field("reason")} aria-label="Reversal reason"
                         required
                         minLength={5}
                         maxLength={500}
@@ -379,7 +448,7 @@ export function InvoiceEditor({
                         onChange={(event) => setReason(event.target.value)}
                         placeholder="Explain why this invoice must be reversed"
                       />
-                    </label>
+                    {fe.error("reason")}</label>
                     <div className="form-actions">
                       <Button type="button" variant="outline" onClick={() => setReverseOpen(false)}>
                         Cancel
@@ -399,11 +468,12 @@ export function InvoiceEditor({
               <label>
                 Customer
                 <select
-                  aria-label="Invoice customer"
+                  {...fe.field("customerId")} aria-label="Invoice customer"
                   required
                   value={customerId}
                   onChange={(event) => setCustomerId(event.target.value)}
                 >
+                  <option value="">Select customer</option>
                   {data.customers
                     .filter((customer) => ["customer", "both"].includes(customer.kind))
                     .map((customer) => (
@@ -412,37 +482,37 @@ export function InvoiceEditor({
                       </option>
                     ))}
                 </select>
-              </label>
+              {fe.error("customerId")}</label>
               <label>
                 Customer reference
                 <Input
-                  aria-label="Customer invoice reference"
+                  {...fe.field("customerReference")} aria-label="Customer invoice reference"
                   maxLength={120}
                   value={reference}
                   onChange={(event) => setReference(event.target.value)}
                   placeholder="Purchase order or reference"
                 />
-              </label>
+              {fe.error("customerReference")}</label>
               <label>
                 Issue date
                 <Input
-                  aria-label="Invoice issue date"
+                  {...fe.field("issueDate")} aria-label="Invoice issue date"
                   type="date"
                   required
                   value={issueDate}
                   onChange={(event) => setIssueDate(event.target.value)}
                 />
-              </label>
+              {fe.error("issueDate")}</label>
               <label>
                 Due date
                 <Input
-                  aria-label="Invoice due date"
+                  {...fe.field("dueDate")} aria-label="Invoice due date"
                   type="date"
                   required
                   value={dueDate}
                   onChange={(event) => setDueDate(event.target.value)}
                 />
-              </label>
+              {fe.error("dueDate")}</label>
             </div>
             <div className="invoice-lines-heading">
               <h3>Line items</h3>
@@ -464,18 +534,18 @@ export function InvoiceEditor({
                   <label>
                     Description
                     <Input
-                      aria-label={`Line ${index + 1} description`}
+                      {...fe.field(`lines.${index}.description`)} aria-label={`Line ${index + 1} description`}
                       required
                       maxLength={300}
                       value={line.description}
                       onChange={(event) => updateLine(index, { description: event.target.value })}
                       placeholder="Product or service"
                     />
-                  </label>
+                  {fe.error(`lines.${index}.description`)}</label>
                   <label>
                     Revenue account
                     <select
-                      aria-label={`Line ${index + 1} revenue account`}
+                      {...fe.field(`lines.${index}.revenueAccountId`)} aria-label={`Line ${index + 1} revenue account`}
                       required
                       value={line.revenueAccountId}
                       onChange={(event) =>
@@ -488,11 +558,11 @@ export function InvoiceEditor({
                         </option>
                       ))}
                     </select>
-                  </label>
+                  {fe.error(`lines.${index}.revenueAccountId`)}</label>
                   <label>
                     Quantity
                     <Input
-                      aria-label={`Line ${index + 1} quantity`}
+                      {...fe.field(`lines.${index}.quantity`)} aria-label={`Line ${index + 1} quantity`}
                       type="number"
                       min="0.0001"
                       step="0.0001"
@@ -502,11 +572,11 @@ export function InvoiceEditor({
                         updateLine(index, { quantity: Number(event.target.value) })
                       }
                     />
-                  </label>
+                  {fe.error(`lines.${index}.quantity`)}</label>
                   <label>
                     Unit price
                     <Input
-                      aria-label={`Line ${index + 1} unit price`}
+                      {...fe.field(`lines.${index}.unitPrice`)} aria-label={`Line ${index + 1} unit price`}
                       type="number"
                       min="0"
                       step="0.01"
@@ -516,11 +586,11 @@ export function InvoiceEditor({
                         updateLine(index, { unitPrice: Number(event.target.value) })
                       }
                     />
-                  </label>
+                  {fe.error(`lines.${index}.unitPrice`)}</label>
                   <label>
                     Discount %
                     <Input
-                      aria-label={`Line ${index + 1} discount`}
+                      {...fe.field(`lines.${index}.discountRate`)} aria-label={`Line ${index + 1} discount`}
                       type="number"
                       min="0"
                       max="100"
@@ -530,11 +600,11 @@ export function InvoiceEditor({
                         updateLine(index, { discountRate: Number(event.target.value) })
                       }
                     />
-                  </label>
+                  {fe.error(`lines.${index}.discountRate`)}</label>
                   <label>
                     Tax
                     <select
-                      aria-label={`Line ${index + 1} tax`}
+                      {...fe.field(`lines.${index}.taxRateId`)} aria-label={`Line ${index + 1} tax`}
                       value={line.taxRateId}
                       onChange={(event) => updateLine(index, { taxRateId: event.target.value })}
                     >
@@ -545,7 +615,7 @@ export function InvoiceEditor({
                         </option>
                       ))}
                     </select>
-                  </label>
+                  {fe.error(`lines.${index}.taxRateId`)}</label>
                   <Button
                     type="button"
                     variant="ghost"
@@ -572,13 +642,13 @@ export function InvoiceEditor({
             <label>
               Notes
               <textarea
-                aria-label="Invoice notes"
+                {...fe.field("notes")} aria-label="Invoice notes"
                 maxLength={2000}
                 value={notes}
                 onChange={(event) => setNotes(event.target.value)}
                 placeholder="Payment instructions or invoice notes"
               />
-            </label>
+            {fe.error("notes")}</label>
             <InvoiceTotals {...totals} currency={currency} />
             <div className="form-actions">
               <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
@@ -602,11 +672,16 @@ export function InvoiceEditor({
             </div>
           </div>
         )}
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
+        {fe.summary}
+        <PostingConfirm
+          open={confirm !== null}
+          title={confirm?.title ?? ""}
+          rows={confirm?.rows ?? []}
+          confirmLabel={confirm?.label ?? "Confirm"}
+          busy={busy}
+          onConfirm={() => void confirm?.run()}
+          onCancel={() => setConfirm(null)}
+        />
       </DialogContent>
     </Dialog>
   );
