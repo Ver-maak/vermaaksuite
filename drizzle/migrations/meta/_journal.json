@@ -120,6 +120,13 @@
       "when": 1797942070764,
       "tag": "0016_phase1_fixes_and_dashboard_apps",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797943108120,
+      "tag": "0017_phase2_app_activation_dashboard",
+      "breakpoints": true
     }
   ]
 }

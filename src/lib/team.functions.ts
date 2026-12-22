@@ -20,7 +20,7 @@ export const getTeam = createServerFn({ method: 'GET' }).middleware([requireSupa
       context.supabase.from('organisation_role_definitions').select('*').eq('organisation_id', org).order('name'),
       context.supabase.from('organisation_invitations').select('*').eq('organisation_id', org).order('created_at', { ascending: false }).limit(200),
       context.supabase.rpc('is_organisation_owner', { org }),
-      ...permissionKeys.map(permission => context.supabase.rpc('has_organisation_permission', { org, permission })),
+      ...permissionKeys.map(permission => context.supabase.rpc('has_role_permission', { org, permission })),
     ])
     if (members.error || roles.error || invitations.error || owner.error || checks.some(check => check.error)) throw new Error('Unable to load your organisation team.')
     return { inbox, members: membersSchema.parse(members.data), roles: roles.data, invitations: invitations.data, owner: owner.data === true,

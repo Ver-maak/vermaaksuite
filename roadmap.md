@@ -47,4 +47,15 @@ Current delivery extends the foundation into team administration; no business-ap
 
 ## Add-app prompt (built with Phase 1 at the user's request)
 - [x] Clicking an app prompts the member to add it; it appears on their dashboard, sidebar and launcher only after "OK, add it". Opening /books before adding shows an "Add Books" page. Coming-soon apps cannot be added. Removing affects only that member.
-- [ ] Rest of Phase 2 waits for "Start Phase 2": organisation-level activation, apps.manage, activation requests, enforcement in every Books database function, App Library search and categories, dashboard widgets, search, notifications, help.
+
+## Phase 2: app activation and user dashboard (done)
+- [x] Organisation-level activation with an apps.manage permission (owners by default); Books activated for organisations already using it.
+- [x] An app opens only when released, activated, permitted and added; enforced in the database for every Books table and function.
+- [x] Activate & add in one click for managers; members add activated apps or request activation; deactivation confirmed, blocks access, keeps data.
+- [x] App Library with search, categories, descriptions and Add, Open, Request and Coming soon states; "Notify me" for coming-soon apps.
+- [x] Dashboard: reorderable apps, quick actions, needs attention, money summary, recent activity, setup checklist; widgets can be shown, hidden and reordered; permission-checked.
+- [x] Global search, in-app notification centre with preferences, Help menu with guides and Contact support.
+- [x] Theme and last organisation remembered on the member's profile.
+- [x] 61 unit tests pass; activation, permission and privacy rules verified in a rolled-back database run; screens checked signed-in at desktop and 360px.
+- [ ] "Notify me" interest and support messages are stored but nobody at Vermaak can read them until the Phase 5 admin area exists.
+- [ ] Email notifications are not sent (no sender domain); notifications are in-app only.

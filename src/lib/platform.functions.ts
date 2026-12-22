@@ -4,14 +4,15 @@ import { z } from 'zod'
 import { organisationSchema, profileSchema, structureSchema } from './platform'
 
 export const getIdentity = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
-  const [profile, memberships, organisations, dashboardApps] = await Promise.all([
+  const [profile, memberships, organisations, dashboardApps, organisationApps] = await Promise.all([
     context.supabase.from('profiles').select('*').eq('id', context.userId).single(),
     context.supabase.from('organisation_memberships').select('*, membership_roles(role, organisation_role_definitions(name))').eq('user_id', context.userId).eq('status', 'active').limit(200),
     context.supabase.from('organisations').select('*').order('created_at').limit(200),
     context.supabase.from('user_dashboard_apps').select('organisation_id, app_key, position').eq('user_id', context.userId).limit(1000),
+    context.supabase.from('organisation_apps').select('organisation_id, app_key, status').limit(2000),
   ])
-  if (profile.error || memberships.error || organisations.error || dashboardApps.error) throw new Error('Unable to load your workspace. Please try again.')
-  return { profile: profile.data, memberships: memberships.data, organisations: organisations.data, dashboardApps: dashboardApps.data }
+  if (profile.error || memberships.error || organisations.error || dashboardApps.error || organisationApps.error) throw new Error('Unable to load your workspace. Please try again.')
+  return { profile: profile.data, memberships: memberships.data, organisations: organisations.data, dashboardApps: dashboardApps.data, organisationApps: organisationApps.data }
 })
 export const getStructure = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).inputValidator(z.object({ organisationId: z.string().uuid() })).handler(async ({ data, context }) => {
   const { data: allowed } = await context.supabase.rpc('is_active_member', { org: data.organisationId })

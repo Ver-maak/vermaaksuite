@@ -1,11 +1,12 @@
 import { z } from 'zod'
 
-export const permissionKeys = ['organisation.edit', 'structure.manage', 'team.invite', 'team.manage', 'books.view', 'books.manage', 'books.post'] as const
+export const permissionKeys = ['organisation.edit', 'structure.manage', 'team.invite', 'team.manage', 'apps.manage', 'books.view', 'books.manage', 'books.post'] as const
 export const permissionLabels: Record<(typeof permissionKeys)[number], string> = {
   'organisation.edit': 'Edit organisation & KYC',
   'structure.manage': 'Manage entities, branches & departments',
   'team.invite': 'Invite team members',
   'team.manage': 'Change member roles & access',
+  'apps.manage': 'Activate & deactivate applications',
   'books.view': 'View Books & financial reports',
   'books.manage': 'Manage Books drafts, customers & settings',
   'books.post': 'Post invoices, receipts & reversals',

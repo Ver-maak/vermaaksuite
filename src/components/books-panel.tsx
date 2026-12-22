@@ -48,6 +48,7 @@ import { BooksZone, useBooksToday } from "./books-zone";
 import { PostingConfirm } from "./posting-confirm";
 import { useFormErrors } from "@/hooks/use-form-errors";
 import type { Tables } from "@/integrations/supabase/types";
+import type { BooksSearch } from "@/lib/books-nav";
 
 type Tab =
   | "overview"
@@ -64,13 +65,17 @@ export function BooksPanel({
   organisationName,
   timeZone,
   entities,
+  nav,
 }: {
   organisationId: string;
   organisationName: string;
   timeZone: string;
   entities: Tables<"legal_entities">[];
+  nav: BooksSearch;
 }) {
-  const [legalEntityId, setLegalEntityId] = useState(entities[0]?.id ?? "");
+  const [legalEntityId, setLegalEntityId] = useState(
+    entities.find((entity) => entity.id === nav.entity)?.id ?? entities[0]?.id ?? "",
+  );
   if (!entities.length)
     return (
       <div className="empty-state">
@@ -103,6 +108,7 @@ export function BooksPanel({
         key={legalEntityId}
         organisationId={organisationId}
         legalEntityId={legalEntityId}
+        nav={nav}
         currency={
           entities.find((entity) => entity.id === legalEntityId)?.functional_currency ?? "UGX"
         }
@@ -115,15 +121,25 @@ function BooksEntity({
   organisationId,
   legalEntityId,
   currency,
+  nav,
 }: {
   organisationId: string;
   legalEntityId: string;
   currency: string;
+  nav: BooksSearch;
 }) {
   const today = useBooksToday();
   const fe = useFormErrors();
   const year = today.slice(0, 4);
-  const [tab, setTab] = useState<Tab>("overview");
+  const [tab, setTab] = useState<Tab>(
+    nav.section === "sales"
+      ? nav.tab === "customers"
+        ? "customers"
+        : "invoices"
+      : nav.section === "purchases" || nav.section === "banking" || nav.section === "reports"
+        ? nav.section
+        : "overview",
+  );
   const [from, setFrom] = useState(`${year}-01-01`);
   const [to, setTo] = useState(`${year}-12-31`);
   const { data } = useSuspenseQuery(booksOptions(organisationId, legalEntityId, from, to));
@@ -138,7 +154,7 @@ function BooksEntity({
   const [setupMonth, setSetupMonth] = useState(1);
   const [yearConfirm, setYearConfirm] = useState(false);
   const [invoiceId, setInvoiceId] = useState<string | null>(null);
-  const [invoiceOpen, setInvoiceOpen] = useState(false);
+  const [invoiceOpen, setInvoiceOpen] = useState(nav.section === "sales" && nav.record === "new");
   const [dialog, setDialog] = useState<"customer" | "account" | "tax" | "settings" | null>(null);
   const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState(false);

@@ -54,21 +54,17 @@ export const getBooks = createServerFn({ method: "GET" })
   .inputValidator(getSchema)
   .handler(async ({ data, context }) => {
     const { organisationId: org, legalEntityId: entity } = data;
-    const allowed = await context.supabase.rpc("has_organisation_permission", {
-      org,
-      permission: "books.view",
-    });
-    if (allowed.error || !allowed.data)
-      throw new Error("You need Books view permission in this organisation.");
-    const added = await context.supabase
-      .from("user_dashboard_apps")
-      .select("app_key")
-      .eq("organisation_id", org)
-      .eq("user_id", context.userId)
-      .eq("app_key", "books")
-      .maybeSingle();
-    if (added.error) throw new Error("Unable to load Books. Please try again.");
-    if (!added.data) throw new Error("Add Books to your workspace before opening it.");
+    // Books opens only when it is activated for the organisation, permitted and added by this member.
+    const [permitted, open] = await Promise.all([
+      context.supabase.rpc("has_role_permission", { org, permission: "books.view" }),
+      context.supabase.rpc("app_is_open", { org, app: "books" }),
+    ]);
+    if (permitted.error || open.error) throw new Error("Unable to load Books. Please try again.");
+    if (!permitted.data) throw new Error("You need Books view permission in this organisation.");
+    if (!open.data)
+      throw new Error(
+        "Books is not open for you yet. Activate it for the organisation and add it to your workspace first.",
+      );
     // Opens the next financial year when the current one has 60 days or less left.
     const ensured = await context.supabase.rpc("ensure_books_financial_years", {
       p_org: org,

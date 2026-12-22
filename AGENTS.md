@@ -42,3 +42,5 @@ use the editor.
 - Keep purchases, banking and financial statements in focused Books modules sharing the existing ledger; decimal line calculations, organisation-locked writes and one-to-one statement matches preserve financial consistency.
 - Validate every form through the shared field-error hook and confirm irreversible actions through the shared posting confirmation; raw validation output must never reach users and nothing irreversible runs on a single click.
 - Keep each member's dashboard application list in its own per-user table, changed only through database functions; what a member sees must not alter what the organisation or other members can use.
+- Gate every application permission in the database on the organisation having activated the app and the member having added it, with role-only checks kept separate for granting roles; an app must be unusable through any path until both hold.
+- Keep notifications, support requests and dashboard preferences private to their own user and written only through database functions or the member's own profile; one member's view must never expose another's.
