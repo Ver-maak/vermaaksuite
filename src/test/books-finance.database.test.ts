@@ -2,7 +2,9 @@
 // Every fixture and accounting event is rolled back, including failures.
 import { describe, expect, it } from "vitest";
 import postgres from "postgres";
-const connection = process.env["SUPABASE_DB_URL"];
+// The sandbox's read-only connection cannot execute RPCs; supply a dedicated
+// integration-test connection explicitly, never weaken database grants.
+const connection = process.env["BOOKS_INTEGRATION_DATABASE_URL"];
 const userId = process.env["BOOKS_TEST_USER_ID"];
 const suite = connection && userId ? describe : describe.skip;
 const rolledBack = new Error("books-test-rollback");

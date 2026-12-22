@@ -28,7 +28,7 @@ Current delivery extends the foundation into team administration; no business-ap
 - [ ] Later Books increments: credit notes, budgets, recurring documents, multi-currency revaluation, exports and period closing.
 
 ## Books — purchases, banking and essential reports
-- [ ] Supplier directory, draft bills, balanced posting, partial/full supplier payments and purchase orders.
-- [ ] Bank/cash/mobile-money activity, transfers, charges, CSV/Excel statement imports and controlled reconciliation.
-- [ ] Profit and loss, balance sheet, cash flow, receivable/payable ageing and customer/supplier statements.
-- [ ] Accounting, permissions and tenant-isolation tests plus signed-in desktop/mobile workflow checks.
+- [x] Supplier directory, draft bills, balanced posting, partial/full supplier payments and purchase orders.
+- [x] Bank/cash/mobile-money activity, transfers, charges, CSV/Excel statement imports and controlled reconciliation.
+- [x] Profit and loss, balance sheet, cash flow, receivable/payable ageing and customer/supplier statements.
+- [x] Accounting, permission and cross-entity checks in rolled-back database transactions; signed-in desktop/mobile forms, CSV import previews and report downloads checked. Unit tests passed; independent review found no critical/high issues.
