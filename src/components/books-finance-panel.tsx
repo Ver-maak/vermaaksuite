@@ -20,6 +20,9 @@ export function BooksFinancePanel({
   to,
   setFrom,
   setTo,
+  view,
+  record,
+  onRecord,
 }: {
   section: "purchases" | "banking" | "reports";
   organisationId: string;
@@ -30,6 +33,9 @@ export function BooksFinancePanel({
   to: string;
   setFrom: (v: string) => void;
   setTo: (v: string) => void;
+  view: string;
+  record: string;
+  onRecord: (record: string) => void;
 }) {
   const [offset, setOffset] = useState(0);
   const [accountId, setAccountId] = useState(
@@ -103,6 +109,9 @@ export function BooksFinancePanel({
             offset,
             setOffset,
             refresh,
+            view,
+            record,
+            onRecord,
           }}
         />
       )}

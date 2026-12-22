@@ -77,8 +77,7 @@ export const getBooks = createServerFn({ method: "GET" })
       taxes,
       customers,
       invoices,
-      lines,
-      payments,
+      opening,
       years,
       periods,
       report,
@@ -109,28 +108,19 @@ export const getBooks = createServerFn({ method: "GET" })
         .select("*")
         .eq("organisation_id", org)
         .order("name")
-        .limit(1000),
-      context.supabase
-        .from("invoices")
-        .select("*")
-        .eq("organisation_id", org)
-        .eq("legal_entity_id", entity)
-        .order("created_at", { ascending: false })
-        .limit(200),
-      context.supabase
-        .from("invoice_lines")
-        .select("*")
-        .eq("organisation_id", org)
-        .eq("legal_entity_id", entity)
-        .order("position")
         .limit(5000),
       context.supabase
-        .from("payments")
-        .select("*")
+        .from("invoices")
+        .select("id", { count: "exact", head: true })
         .eq("organisation_id", org)
         .eq("legal_entity_id", entity)
-        .order("created_at", { ascending: false })
-        .limit(200),
+        .eq("status", "issued"),
+      context.supabase
+        .from("journal_entries")
+        .select("id", { count: "exact", head: true })
+        .eq("organisation_id", org)
+        .eq("legal_entity_id", entity)
+        .eq("source_type", "opening_balance"),
       context.supabase
         .from("financial_years")
         .select("*")
@@ -161,8 +151,7 @@ export const getBooks = createServerFn({ method: "GET" })
       taxes,
       customers,
       invoices,
-      lines,
-      payments,
+      opening,
       years,
       periods,
       report,
@@ -174,9 +163,8 @@ export const getBooks = createServerFn({ method: "GET" })
       accounts: accounts.data ?? [],
       taxes: taxes.data ?? [],
       customers: customers.data ?? [],
-      invoices: invoices.data ?? [],
-      lines: lines.data ?? [],
-      payments: payments.data ?? [],
+      issuedInvoices: invoices.count ?? 0,
+      openingPosted: (opening.count ?? 0) > 0,
       years: years.data ?? [],
       periods: periods.data ?? [],
       report: reportSchema.parse(report.data),

@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -17,6 +19,7 @@ import {
   ShieldCheck,
   CalendarPlus,
   HandCoins,
+  Menu,
 } from "lucide-react";
 import type { accountTypes } from "@/lib/books";
 import { Button } from "@/components/ui/button";
@@ -42,7 +45,17 @@ import {
   monthNames,
   taxRateSchema,
 } from "@/lib/books";
-import { InvoiceEditor } from "./invoice-editor";
+import { InvoiceEditor, type InvoicePrefill } from "./invoice-editor";
+import { InvoiceList } from "./books-invoices";
+import { PartyList, type ListNav } from "./books-parties";
+import { ItemList } from "./books-items";
+import { Ledger, OpeningBalances } from "./books-accounting";
+import { BusinessDetails, SetupGuide } from "./books-setup";
+import { CardTables, Term } from "./books-list";
+import { booksSections, resolveBooksNav, setupSteps, type BooksSection } from "@/lib/books-daily";
+import { itemsOptions } from "@/lib/books-daily.queries";
+import { saveBooksBusiness } from "@/lib/books-daily.functions";
+import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { BooksFinancePanel } from "./books-finance-panel";
 import { BooksZone, useBooksToday } from "./books-zone";
 import { PostingConfirm } from "./posting-confirm";
@@ -50,16 +63,7 @@ import { useFormErrors } from "@/hooks/use-form-errors";
 import type { Tables } from "@/integrations/supabase/types";
 import type { BooksSearch } from "@/lib/books-nav";
 
-type Tab =
-  | "overview"
-  | "invoices"
-  | "customers"
-  | "purchases"
-  | "banking"
-  | "accounts"
-  | "taxes"
-  | "reports"
-  | "settings";
+type Go = (section: BooksSection, tab?: string, extra?: Partial<BooksSearch>) => void;
 export function BooksPanel({
   organisationId,
   organisationName,
@@ -73,9 +77,16 @@ export function BooksPanel({
   entities: Tables<"legal_entities">[];
   nav: BooksSearch;
 }) {
-  const [legalEntityId, setLegalEntityId] = useState(
-    entities.find((entity) => entity.id === nav.entity)?.id ?? entities[0]?.id ?? "",
-  );
+  const navigate = useNavigate();
+  const legalEntityId = entities.find((entity) => entity.id === nav.entity)?.id ?? entities[0]?.id ?? "";
+  /** Changes the Books address; empty values are removed so links stay short. */
+  const setNav = (changes: Partial<BooksSearch>, replace = false) => {
+    const next: BooksSearch = {};
+    for (const [key, value] of Object.entries({ ...nav, ...changes })) if (value) next[key as keyof BooksSearch] = value;
+    void navigate({ to: "/books", search: next, replace });
+  };
+  const go: Go = (section, tab, extra) =>
+    setNav({ section: section === "overview" ? "" : section, tab: tab ?? "", record: "", action: "", q: "", sort: "", filter: "", page: "", ...extra });
   if (!entities.length)
     return (
       <div className="empty-state">
@@ -93,7 +104,7 @@ export function BooksPanel({
           <select
             aria-label="Books legal entity"
             value={legalEntityId}
-            onChange={(event) => setLegalEntityId(event.target.value)}
+            onChange={(event) => setNav({ entity: event.target.value, record: "", page: "" })}
           >
             {entities.map((entity) => (
               <option key={entity.id} value={entity.id}>
@@ -109,6 +120,9 @@ export function BooksPanel({
         organisationId={organisationId}
         legalEntityId={legalEntityId}
         nav={nav}
+        setNav={setNav}
+        go={go}
+        entityName={entities.find((entity) => entity.id === legalEntityId)?.name ?? organisationName}
         currency={
           entities.find((entity) => entity.id === legalEntityId)?.functional_currency ?? "UGX"
         }
@@ -122,24 +136,21 @@ function BooksEntity({
   legalEntityId,
   currency,
   nav,
+  setNav,
+  go,
+  entityName,
 }: {
   organisationId: string;
   legalEntityId: string;
   currency: string;
   nav: BooksSearch;
+  setNav: (changes: Partial<BooksSearch>, replace?: boolean) => void;
+  go: Go;
+  entityName: string;
 }) {
   const today = useBooksToday();
   const fe = useFormErrors();
   const year = today.slice(0, 4);
-  const [tab, setTab] = useState<Tab>(
-    nav.section === "sales"
-      ? nav.tab === "customers"
-        ? "customers"
-        : "invoices"
-      : nav.section === "purchases" || nav.section === "banking" || nav.section === "reports"
-        ? nav.section
-        : "overview",
-  );
   const [from, setFrom] = useState(`${year}-01-01`);
   const [to, setTo] = useState(`${year}-12-31`);
   const { data } = useSuspenseQuery(booksOptions(organisationId, legalEntityId, from, to));
@@ -153,10 +164,9 @@ function BooksEntity({
   }, [startMonth, today]);
   const [setupMonth, setSetupMonth] = useState(1);
   const [yearConfirm, setYearConfirm] = useState(false);
-  const [invoiceId, setInvoiceId] = useState<string | null>(null);
-  const [invoiceOpen, setInvoiceOpen] = useState(nav.section === "sales" && nav.record === "new");
+  const [prefill, setPrefill] = useState<InvoicePrefill | undefined>();
+  const [menuOpen, setMenuOpen] = useState(false);
   const [dialog, setDialog] = useState<"customer" | "account" | "tax" | "settings" | null>(null);
-  const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [customer, setCustomer] = useState({
@@ -196,11 +206,8 @@ function BooksEntity({
     queryClient.invalidateQueries({
       queryKey: ["organisation", organisationId, "books", legalEntityId],
     });
-  const openInvoice = (id: string | null) => {
-    setInvoiceId(id);
-    setInvoiceOpen(true);
-    setError("");
-  };
+  const saveBusiness = useServerFn(saveBooksBusiness);
+  const openInvoice = (id: string) => go("sales", "invoices", { record: id });
   function openDialog(value: typeof dialog) {
     setError("");
     fe.clear();
@@ -219,7 +226,7 @@ function BooksEntity({
     try {
       await setup({ data: { organisationId, legalEntityId, startMonth: setupMonth } });
       await refresh();
-      toast.success("Books is ready with a chart of accounts and open periods");
+      toast.success("Books is ready. Follow the setup guide to finish.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to set up Books");
     } finally {
@@ -293,14 +300,14 @@ function BooksEntity({
         <span className="eyebrow">LEGAL ENTITY ACCOUNTING</span>
         <h2>Set up Books for this legal entity</h2>
         <p>
-          Create a practical chart of accounts, a financial year with twelve open periods,
-          zero-rated and 18% VAT codes, and invoice settings. VAT charging stays off until you
-          enable it.
+          This creates a ready-made list of accounts, your financial year with twelve monthly
+          periods and invoice settings. VAT stays off until you switch it on. A short guide then
+          takes you through the rest.
         </p>
         <div className="books-setup-notes">
           <span>
             <CircleCheck />
-            Balanced double-entry journals
+            Every entry is checked to balance
           </span>
           <span>
             <CircleCheck />
@@ -341,180 +348,176 @@ function BooksEntity({
         )}
       </section>
     );
-  const customers = data.customers.filter((customer) =>
-    ["customer", "both"].includes(customer.kind),
-  );
-  const outstanding = data.invoices.filter(
-    (invoice) => invoice.status === "issued" && invoice.total > invoice.amount_paid,
-  );
-  const overdue = outstanding.filter((invoice) => invoice.due_date < today);
+  const { section, tab: sub } = resolveBooksNav(nav);
+  const scope = { organisationId, legalEntityId };
+  const items = useQuery({ ...itemsOptions(organisationId, legalEntityId), enabled: section === "sales" });
+  const listNav: ListNav = {
+    q: nav.q ?? "",
+    sort: nav.sort ?? "",
+    filter: nav.filter ?? "",
+    record: nav.record ?? "",
+    page: Math.max(0, Number(nav.page ?? 0) || 0),
+  };
+  const setListNav = (changes: Partial<ListNav>) => {
+    const next: Partial<BooksSearch> = {};
+    if (changes.q !== undefined) next.q = changes.q;
+    if (changes.sort !== undefined) next.sort = changes.sort;
+    if (changes.filter !== undefined) next.filter = changes.filter;
+    if (changes.record !== undefined) next.record = changes.record;
+    if (changes.page !== undefined) next.page = changes.page ? String(changes.page) : "";
+    setNav(next, changes.q !== undefined);
+  };
   const latestYear = [...data.years].sort((a, b) => b.ends_on.localeCompare(a.ends_on))[0];
   const nextYearOpen = data.years.some((item) => item.starts_on > today);
-  const visibleInvoices = data.invoices.filter((invoice) =>
-    `${invoice.invoice_number ?? "draft"} ${data.customers.find((customer) => customer.id === invoice.customer_id)?.name ?? ""}`
-      .toLowerCase()
-      .includes(filter.toLowerCase()),
-  );
+  const moneyAccounts = data.accounts.filter((account) => account.active && account.cash_equivalent);
+  const importContext = { accounts: data.accounts, taxes: data.taxes };
+  const steps = setupSteps({
+    businessName: data.settings.business_name,
+    hasLogo: Boolean(data.settings.logo_data),
+    yearCount: data.years.length,
+    vatOn: data.settings.tax_registered,
+    moneyAccounts: moneyAccounts.length,
+    openingPosted: data.openingPosted,
+    customers: data.customers.filter((party) => ["customer", "both"].includes(party.kind)).length,
+    invoices: data.issuedInvoices,
+  });
+  const setupDone = steps.every((step) => step.done);
+  const current = booksSections.find((item) => item.key === section) ?? booksSections[0];
+  const heading: Record<string, [string, string]> = {
+    overview: ["Overview", "Where your money stands, from finalised entries only."],
+    "sales/invoices": ["Invoices", "Bill your customers and record what they pay."],
+    "sales/customers": ["Customers", "The people and businesses you invoice."],
+    "sales/items": ["Products & services", "Save what you sell once and reuse it on invoices."],
+    purchases: ["Purchases", "Supplier bills, orders and the payments you make."],
+    banking: ["Banking", "Bank, cash and mobile money accounts, transfers and statement checks."],
+    "accounting/accounts": ["Chart of accounts", "The categories your money is sorted into."],
+    "accounting/ledger": ["Ledger", "Every finalised entry, line by line."],
+    "accounting/opening": ["Opening balances", "What the business had when you started using Books."],
+    reports: ["Reports", "Profit and loss, balance sheet, cash flow and who owes what."],
+    "settings/business": ["Business details", "Shown on your invoices and receipts."],
+    "settings/documents": ["Invoices & tax", "Invoice numbering, payment terms and VAT."],
+    "settings/years": ["Financial years", "Your accounting years and monthly periods."],
+  };
+  const [title, lead] = heading[sub && section !== "purchases" ? `${section}/${sub}` : section] ?? ["Books", ""];
+  const sectionLinks = (onPick?: () => void) =>
+    booksSections.map((item) => (
+      <Button
+        variant="ghost"
+        key={item.key}
+        aria-current={section === item.key ? "page" : undefined}
+        className={section === item.key ? "active" : ""}
+        onClick={() => {
+          go(item.key);
+          onPick?.();
+        }}
+      >
+        {item.label}
+      </Button>
+    ));
   return (
     <>
-      <div className="books-tabs" role="tablist" aria-label="Books sections">
-        {(
-          [
-            "overview",
-            "invoices",
-            "customers",
-            "purchases",
-            "banking",
-            "accounts",
-            "taxes",
-            "reports",
-            "settings",
-          ] as const
-        ).map((value) => (
-          <Button
-            variant="ghost"
-            key={value}
-            role="tab"
-            aria-selected={tab === value}
-            className={tab === value ? "active" : ""}
-            onClick={() => {
-              setTab(value);
-              setFilter("");
-            }}
-          >
-            {value === "overview"
-              ? "Overview"
-              : value === "invoices"
-                ? "Invoices"
-                : value === "customers"
-                  ? "Customers"
-                  : value === "purchases"
-                    ? "Purchases"
-                    : value === "banking"
-                      ? "Banking"
-                      : value === "accounts"
-                        ? "Chart of accounts"
-                        : value === "taxes"
-                          ? "Taxes"
-                          : value === "reports"
-                            ? "Reports"
-                            : "Settings"}
-          </Button>
-        ))}
+      <nav className="books-tabs books-sections" aria-label="Books sections">
+        {sectionLinks()}
+      </nav>
+      <div className="books-mobile-nav">
+        <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+          <SheetTrigger asChild>
+            <Button variant="outline">
+              <Menu />
+              {current.label}
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="left" className="books-drawer">
+            <SheetTitle>Books</SheetTitle>
+            <SheetDescription>Choose a section</SheetDescription>
+            <nav aria-label="Books sections menu">{sectionLinks(() => setMenuOpen(false))}</nav>
+          </SheetContent>
+        </Sheet>
       </div>
+      {current.tabs.length > 0 && (
+        <div className="segment-group books-subtabs" role="tablist" aria-label={`${current.label} pages`}>
+          {current.tabs.map(([key, label]) => (
+            <Button
+              key={key}
+              variant="ghost"
+              role="tab"
+              aria-selected={sub === key}
+              className={sub === key ? "selected" : ""}
+              onClick={() => go(section, key)}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+      )}
       <div className="books-section-heading">
         <div>
-          <h2>
-            {tab === "overview"
-              ? "Financial overview"
-              : tab === "invoices"
-                ? "Customer invoices"
-                : tab === "customers"
-                  ? "Shared customer directory"
-                  : tab === "purchases"
-                    ? "Purchases & supplier payments"
-                    : tab === "banking"
-                      ? "Banking & reconciliation"
-                      : tab === "accounts"
-                        ? "Chart of accounts"
-                        : tab === "taxes"
-                          ? "Effective-dated tax rates"
-                          : tab === "reports"
-                            ? "Posted accounting reports"
-                            : "Books settings"}
-          </h2>
-          <p>
-            {tab === "overview"
-              ? "Actuals from posted journals only; drafts never appear as revenue."
-              : tab === "invoices"
-                ? `${data.invoices.length} invoices · ${outstanding.length} outstanding · ${overdue.length} overdue`
-                : tab === "customers"
-                  ? "These customer records are shared with future CRM and Campaigns workflows."
-                  : tab === "reports"
-                    ? "Every amount is traceable to an immutable journal line."
-                    : `Legal entity currency: ${currency}`}
-          </p>
+          <h2>{title in { "Chart of accounts": 1, Ledger: 1, "Opening balances": 1 } ? <Term name={title} /> : title}</h2>
+          <p>{lead}</p>
         </div>
-        <div className="flex gap-2">
-          {tab === "customers" && data.canManage && (
-            <Button onClick={() => openDialog("customer")}>
-              <Plus />
-              Add customer
-            </Button>
-          )}
-          {tab === "accounts" && data.canManage && (
+        <div className="flex flex-wrap gap-2">
+          {section === "accounting" && sub === "accounts" && data.canManage && (
             <Button onClick={() => openDialog("account")}>
               <Plus />
               Add account
             </Button>
           )}
-          {tab === "taxes" && data.canManage && (
-            <Button onClick={() => openDialog("tax")}>
-              <Plus />
-              Add tax rate
-            </Button>
+          {section === "settings" && sub === "documents" && data.canManage && (
+            <>
+              <Button variant="outline" onClick={() => openDialog("tax")}>
+                <Plus />
+                Add tax rate
+              </Button>
+              <Button onClick={() => openDialog("settings")}>
+                <Settings2 />
+                Edit settings
+              </Button>
+            </>
           )}
-          {tab === "settings" && data.canManage && (
-            <Button onClick={() => openDialog("settings")}>
-              <Settings2 />
-              Edit settings
-            </Button>
-          )}
-          {(tab === "overview" || tab === "invoices") && data.canManage && (
-            <Button
-              onClick={() => {
-                if (customers.length) openInvoice(null);
-                else {
-                  setTab("customers");
-                  openDialog("customer");
-                  toast.info("Add a customer before creating an invoice");
-                }
-              }}
-            >
+          {section === "overview" && data.canManage && (
+            <Button onClick={() => openInvoice("new")}>
               <Plus />
               New invoice
             </Button>
           )}
         </div>
       </div>
-      {tab === "overview" && (
+      {section === "overview" && (
         <>
+          {!data.settings.setup_dismissed && !setupDone && (
+            <SetupGuide
+              steps={steps}
+              canManage={data.canManage}
+              onDismiss={async () => {
+                try {
+                  await saveBusiness({ data: { ...scope, setupDismissed: true } });
+                  await refresh();
+                } catch {
+                  toast.error("The setup guide could not be hidden");
+                }
+              }}
+              onGo={(key) => {
+                if (key === "business") go("settings", "business");
+                else if (key === "year") go("settings", "years");
+                else if (key === "vat") go("settings", "documents");
+                else if (key === "money") go("banking");
+                else if (key === "opening") go("accounting", "opening");
+                else if (key === "customer") go("sales", "customers");
+                else openInvoice("new");
+              }}
+            />
+          )}
           <div className="books-metrics">
             {[
-              {
-                label: "Revenue",
-                value: data.report.metrics.revenue,
-                icon: ArrowUpRight,
-                detail: `Posted income · ${from} to ${to}`,
-              },
-              {
-                label: "Expenses",
-                value: data.report.metrics.expenses,
-                icon: FileChartColumn,
-                detail: `Posted costs · ${from} to ${to}`,
-              },
-              {
-                label: "Cash & bank",
-                value: data.report.metrics.cash,
-                icon: Landmark,
-                detail: `Balance as at ${to} · all money accounts`,
-              },
-              {
-                label: "Owed to you",
-                value: data.report.metrics.receivables,
-                icon: WalletCards,
-                detail: `Receivables as at ${to}`,
-              },
-              {
-                label: "You owe",
-                value: data.report.metrics.payables,
-                icon: HandCoins,
-                detail: `Payables as at ${to}`,
-              },
+              { label: "Income", value: data.report.metrics.revenue, icon: ArrowUpRight, detail: `${from} to ${to}` },
+              { label: "Costs", value: data.report.metrics.expenses, icon: FileChartColumn, detail: `${from} to ${to}` },
+              { label: "Cash and bank", value: data.report.metrics.cash, icon: Landmark, detail: `Balance on ${to}` },
+              { label: "Owed to you", value: data.report.metrics.receivables, icon: WalletCards, detail: `Unpaid invoices on ${to}` },
+              { label: "You owe", value: data.report.metrics.payables, icon: HandCoins, detail: `Unpaid bills on ${to}` },
             ].map(({ label, value, icon: Icon, detail }) => (
               <article className="books-metric" key={label}>
                 <span>
-                  {label}
+                  <Term name={label}>{label}</Term>
                   <Icon />
                 </span>
                 <strong>{formatMoney(value, currency)}</strong>
@@ -525,186 +528,134 @@ function BooksEntity({
           <div className="books-overview-grid">
             <section>
               <div className="section-title">
-                <h2>Outstanding invoices</h2>
-                <Button variant="link" onClick={() => setTab("invoices")}>
+                <h2>Waiting to be paid</h2>
+                <Button variant="link" onClick={() => go("sales", "invoices", { filter: "outstanding" })}>
                   View all
                   <ArrowUpRight />
                 </Button>
               </div>
-              <InvoiceTable
-                invoices={outstanding.slice(0, 8)}
-                customers={data.customers}
-                currency={currency}
-                onOpen={openInvoice}
-              />
+              <InvoiceList scope={scope} currency={currency} canManage={false} nav={listNav} setNav={setListNav} onOpen={openInvoice} compact />
             </section>
             <section className="books-control-card">
               <ShieldCheck />
-              <h3>Accounting controls active</h3>
+              <h3>Your records are protected</h3>
               <p>
-                Every invoice must balance before posting. Posted journals cannot be edited or
-                deleted; corrections use a separate reversal.
+                Finalised entries cannot be edited or deleted. A mistake is corrected by cancelling
+                the document, which adds a reversing entry.
               </p>
               <div>
-                <span>Open periods</span>
+                <span>Open months</span>
                 <strong>{data.periods.filter((period) => period.status === "open").length}</strong>
               </div>
               <div>
-                <span>Active accounts</span>
+                <span>Accounts in use</span>
                 <strong>{data.accounts.filter((account) => account.active).length}</strong>
               </div>
               <div>
-                <span>VAT charging</span>
-                <strong>{data.settings.tax_registered ? "Enabled" : "Off"}</strong>
+                <span>VAT</span>
+                <strong>{data.settings.tax_registered ? "On" : "Off"}</strong>
               </div>
             </section>
           </div>
         </>
       )}
-      {tab === "invoices" && (
-        <>
-          <div className="table-toolbar">
-            <Input
-              className="table-search"
-              aria-label="Search invoices"
-              placeholder="Search invoice or customer…"
-              value={filter}
-              onChange={(event) => setFilter(event.target.value)}
-            />
-          </div>
-          <InvoiceTable
-            invoices={visibleInvoices}
-            customers={data.customers}
+      {section === "sales" && sub === "invoices" && (
+        <InvoiceList scope={scope} currency={currency} canManage={data.canManage} nav={listNav} setNav={setListNav} onOpen={openInvoice} />
+      )}
+      {section === "sales" && sub === "customers" && (
+        <PartyList
+          scope={scope}
+          kind="customer"
+          currency={currency}
+          startMonth={startMonth}
+          canManage={data.canManage}
+          nav={listNav}
+          setNav={setListNav}
+          onOpenDocument={openInvoice}
+          context={importContext}
+        />
+      )}
+      {section === "sales" && sub === "items" && (
+        <ItemList scope={scope} currency={currency} canManage={data.canManage} accounts={data.accounts} taxes={data.taxes} nav={listNav} setNav={setListNav} />
+      )}
+      {section === "purchases" && sub === "suppliers" && (
+        <PartyList
+          scope={scope}
+          kind="supplier"
+          currency={currency}
+          startMonth={startMonth}
+          canManage={data.canManage}
+          nav={listNav}
+          setNav={setListNav}
+          onOpenDocument={(id) => go("purchases", "bills", { record: id })}
+          context={importContext}
+        />
+      )}
+      {((section === "purchases" && sub !== "suppliers") || section === "banking") && (
+        <CardTables>
+          <BooksFinancePanel
+            key={section}
+            section={section}
+            organisationId={organisationId}
+            legalEntityId={legalEntityId}
             currency={currency}
-            onOpen={openInvoice}
+            base={data}
+            from={from}
+            to={to}
+            setFrom={setFrom}
+            setTo={setTo}
+            view={sub}
+            record={nav.record ?? ""}
+            onRecord={(record) => setNav({ record })}
           />
-        </>
+        </CardTables>
       )}
-      {tab === "customers" && (
-        <div className="data-table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>CUSTOMER</th>
-                <th>CONTACT</th>
-                <th>TAX ID</th>
-                <th>INVOICES</th>
-              </tr>
-            </thead>
-            <tbody>
-              {customers.map((customer) => (
-                <tr key={customer.id}>
-                  <td>
-                    <span className="table-name">
-                      <Users />
-                      {customer.name}
-                    </span>
-                    <small className="table-secondary">{customer.billing_address}</small>
-                  </td>
-                  <td>
-                    {customer.email || "—"}
-                    <small className="table-secondary">{customer.telephone}</small>
-                  </td>
-                  <td>{customer.tax_id || "—"}</td>
-                  <td>
-                    {data.invoices.filter((invoice) => invoice.customer_id === customer.id).length}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {!customers.length && (
-            <div className="empty-state">
-              <Users />
-              <h3>No customers yet</h3>
-              <p>Add your first customer to prepare an invoice.</p>
-            </div>
-          )}
-        </div>
-      )}
-      {tab === "accounts" && (
-        <div className="data-table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>CODE</th>
-                <th>ACCOUNT</th>
-                <th>CLASSIFICATION</th>
-                <th>TYPE</th>
-                <th>STATUS</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.accounts.map((item) => (
-                <tr key={item.id}>
-                  <td>{item.code}</td>
-                  <td>{item.name}</td>
-                  <td>{accountTypeLabels[item.account_type as keyof typeof accountTypeLabels]}</td>
-                  <td>{item.system_key ? "System mapping" : "Custom"}</td>
-                  <td>
-                    <span className="neutral-tag">{item.active ? "Active" : "Archived"}</span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {tab === "taxes" && (
-        <>
-          <div className="section-note">
-            <ShieldCheck size={15} />
-            VAT registration is {data.settings.tax_registered ? "enabled" : "off"}. EFRIS
-            integration is not configured.
-          </div>
+      {section === "accounting" && sub === "accounts" && (
+        <CardTables>
           <div className="data-table-wrap">
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>CODE</th>
-                  <th>NAME</th>
-                  <th>RATE</th>
-                  <th>EFFECTIVE FROM</th>
-                  <th>EFFECTIVE TO</th>
+                  <th>Code</th>
+                  <th>Account</th>
+                  <th>Group</th>
+                  <th>Kind</th>
+                  <th>Status</th>
                 </tr>
               </thead>
               <tbody>
-                {data.taxes.map((item) => (
+                {data.accounts.map((item) => (
                   <tr key={item.id}>
                     <td>{item.code}</td>
                     <td>{item.name}</td>
-                    <td>{item.rate}%</td>
-                    <td>{item.effective_from}</td>
-                    <td>{item.effective_to ?? "Open ended"}</td>
+                    <td>{accountTypeLabels[item.account_type as keyof typeof accountTypeLabels]}</td>
+                    <td>{item.system_key ? "Built in" : "Added by you"}</td>
+                    <td>
+                      <span className="neutral-tag">{item.active ? "Active" : "Archived"}</span>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </>
+        </CardTables>
       )}
-      {tab === "reports" && (
-        <>
+      {section === "accounting" && sub === "ledger" && (
+        <Ledger scope={scope} currency={currency} accounts={data.accounts} from={from} to={to} setFrom={setFrom} setTo={setTo} nav={listNav} setNav={setListNav} />
+      )}
+      {section === "accounting" && sub === "opening" && (
+        <OpeningBalances scope={scope} currency={currency} context={importContext} posted={data.openingPosted} canPost={data.canPost} onDone={refresh} />
+      )}
+      {section === "reports" && (
+        <CardTables>
           <div className="report-filters">
             <label>
               From
-              <Input
-                aria-label="Report from date"
-                type="date"
-                value={from}
-                max={to}
-                onChange={(event) => setFrom(event.target.value)}
-              />
+              <Input aria-label="Report from date" type="date" value={from} max={to} onChange={(event) => event.target.value && setFrom(event.target.value)} />
             </label>
             <label>
               To
-              <Input
-                aria-label="Report to date"
-                type="date"
-                value={to}
-                min={from}
-                onChange={(event) => setTo(event.target.value)}
-              />
+              <Input aria-label="Report to date" type="date" value={to} min={from} onChange={(event) => event.target.value && setTo(event.target.value)} />
             </label>
           </div>
           <BooksFinancePanel
@@ -717,11 +668,14 @@ function BooksEntity({
             to={to}
             setFrom={setFrom}
             setTo={setTo}
+            view=""
+            record=""
+            onRecord={() => undefined}
           />
           <section className="report-section">
             <div className="section-title">
-              <h2>Trial balance</h2>
-              <span className="neutral-tag">Posted actuals</span>
+              <h2><Term name="Trial balance" /></h2>
+              <span className="neutral-tag">Finalised entries</span>
             </div>
             <div className="data-table-wrap">
               <table className="data-table">
@@ -781,135 +735,120 @@ function BooksEntity({
               )}
             </div>
           </section>
-          <section className="report-section">
-            <div className="section-title">
-              <h2>General ledger</h2>
-              <span className="text-xs text-muted-foreground">Latest 100 lines</span>
+        </CardTables>
+      )}
+      {section === "settings" && sub === "business" && (
+        <BusinessDetails key={data.settings.updated_at} scope={scope} settings={data.settings} fallbackName={entityName} canManage={data.canManage} onSaved={refresh} />
+      )}
+      {section === "settings" && sub === "documents" && (
+        <CardTables>
+          <dl className="settings-list">
+            <div>
+              <dt>Invoice numbers start with</dt>
+              <dd>{data.settings.invoice_prefix}</dd>
             </div>
-            <div className="data-table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>DATE</th>
-                    <th>JOURNAL</th>
-                    <th>ACCOUNT</th>
-                    <th>MEMO</th>
-                    <th>DEBIT</th>
-                    <th>CREDIT</th>
+            <div>
+              <dt>Next invoice number</dt>
+              <dd>
+                {data.settings.invoice_prefix}
+                {String(data.settings.next_invoice_number).padStart(5, "0")}
+              </dd>
+            </div>
+            <div>
+              <dt>Customers pay within</dt>
+              <dd>{data.settings.payment_terms_days} days</dd>
+            </div>
+            <div>
+              <dt>
+                <Term name="VAT" />
+              </dt>
+              <dd>{data.settings.tax_registered ? `On · VAT No ${data.settings.tax_registration_number}` : "Off"}</dd>
+            </div>
+            <div>
+              <dt>Currency</dt>
+              <dd>{currency}</dd>
+            </div>
+          </dl>
+          <div className="section-note">
+            <ShieldCheck size={15} />
+            Tax rates below are used on invoice and bill lines. EFRIS is not connected.
+          </div>
+          <div className="data-table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Code</th>
+                  <th>Name</th>
+                  <th>Rate</th>
+                  <th>From</th>
+                  <th>Until</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.taxes.map((item) => (
+                  <tr key={item.id}>
+                    <td>{item.code}</td>
+                    <td>{item.name}</td>
+                    <td>{item.rate}%</td>
+                    <td>{item.effective_from}</td>
+                    <td>{item.effective_to ?? "No end date"}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {data.report.ledger.map((row) => (
-                    <tr key={row.id}>
-                      <td>{row.entryDate}</td>
-                      <td>{row.reference}</td>
-                      <td>
-                        {row.accountCode} · {row.accountName}
-                      </td>
-                      <td>{row.memo}</td>
-                      <td>{row.debit ? formatMoney(row.debit, currency) : "—"}</td>
-                      <td>{row.credit ? formatMoney(row.credit, currency) : "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        </>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </CardTables>
       )}
-      {(tab === "purchases" || tab === "banking") && (
-        <BooksFinancePanel
-          section={tab}
-          organisationId={organisationId}
-          legalEntityId={legalEntityId}
-          currency={currency}
-          base={data}
-          from={from}
-          to={to}
-          setFrom={setFrom}
-          setTo={setTo}
-        />
-      )}
-      {tab === "settings" && (
-        <div className="books-settings-grid">
-          <section>
-            <div className="section-title">
-              <h2>Document & tax configuration</h2>
+      {section === "settings" && sub === "years" && (
+        <section>
+          <div className="section-title">
+            <h2>Financial year starts in {monthNames[startMonth - 1] ?? "January"}</h2>
+            {data.canManage && latestYear && (
+              <Button
+                variant="outline"
+                disabled={busy || nextYearOpen}
+                title={nextYearOpen ? "The next financial year is already open" : undefined}
+                onClick={() => setYearConfirm(true)}
+              >
+                <CalendarPlus />
+                Open next year
+              </Button>
+            )}
+          </div>
+          {data.years.map((year) => (
+            <div className="financial-year" key={year.id}>
+              <strong>{year.name}</strong>
+              <span>
+                {year.starts_on} to {year.ends_on}
+              </span>
+              <span className="neutral-tag">{year.status === "open" ? "Open" : "Closed"}</span>
             </div>
-            <dl className="settings-list">
-              <div>
-                <dt>Invoice prefix</dt>
-                <dd>{data.settings.invoice_prefix}</dd>
-              </div>
-              <div>
-                <dt>Next invoice</dt>
-                <dd>
-                  {data.settings.invoice_prefix}
-                  {String(data.settings.next_invoice_number).padStart(5, "0")}
-                </dd>
-              </div>
-              <div>
-                <dt>Default payment terms</dt>
-                <dd>{data.settings.payment_terms_days} days</dd>
-              </div>
-              <div>
-                <dt>Tax registration</dt>
-                <dd>
-                  {data.settings.tax_registered
-                    ? data.settings.tax_registration_number
-                    : "VAT charging off"}
-                </dd>
-              </div>
-              <div>
-                <dt>Functional currency</dt>
-                <dd>{currency}</dd>
-              </div>
-              <div>
-                <dt>Financial year starts in</dt>
-                <dd>{monthNames[startMonth - 1] ?? "January"}</dd>
-              </div>
-            </dl>
-          </section>
-          <section>
-            <div className="section-title">
-              <h2>Financial years & periods</h2>
-              {data.canManage && latestYear && (
-                <Button
-                  variant="outline"
-                  disabled={busy || nextYearOpen}
-                  title={nextYearOpen ? "The next financial year is already open" : undefined}
-                  onClick={() => setYearConfirm(true)}
-                >
-                  <CalendarPlus />
-                  Open next year
-                </Button>
-              )}
-            </div>
-            {data.years.map((year) => (
-              <div className="financial-year" key={year.id}>
-                <strong>{year.name}</strong>
-                <span>
-                  {year.starts_on} to {year.ends_on}
-                </span>
-                <span className="neutral-tag">{year.status}</span>
-              </div>
-            ))}
-            <p className="section-note">
-              {data.periods.filter((period) => period.status === "open").length} open monthly
-              periods. Posting outside an open period is rejected. The next year opens
-              automatically when the current one has 60 days or less left.
-            </p>
-          </section>
-        </div>
+          ))}
+          <p className="section-note">
+            {data.periods.filter((period) => period.status === "open").length} months are open.
+            Nothing can be dated outside an open month. The next year opens by itself when the
+            current one has 60 days or less left.
+          </p>
+        </section>
       )}
-      {invoiceOpen && (
+      {section === "sales" && nav.record && sub === "invoices" && (
         <InvoiceEditor
+          key={nav.record}
           organisationId={organisationId}
           legalEntityId={legalEntityId}
           currency={currency}
-          invoiceId={invoiceId}
+          invoiceId={nav.record === "new" ? null : nav.record}
           data={data}
-          onClose={() => setInvoiceOpen(false)}
+          items={items.data ?? []}
+          prefill={nav.record === "new" ? prefill : undefined}
+          onClose={() => {
+            setPrefill(undefined);
+            setNav({ record: "" });
+          }}
+          onDuplicate={(copy) => {
+            setPrefill(copy);
+            setNav({ record: "new" });
+          }}
         />
       )}
       <PostingConfirm
@@ -1200,91 +1139,5 @@ function BooksEntity({
         </DialogContent>
       </Dialog>
     </>
-  );
-}
-function InvoiceTable({
-  invoices,
-  customers,
-  currency,
-  onOpen,
-}: {
-  invoices: Tables<"invoices">[];
-  customers: Tables<"business_parties">[];
-  currency: string;
-  onOpen: (id: string) => void;
-}) {
-  const today = useBooksToday();
-  return (
-    <div className="data-table-wrap">
-      <table className="data-table">
-        <thead>
-          <tr>
-            <th>INVOICE</th>
-            <th>CUSTOMER</th>
-            <th>ISSUE / DUE</th>
-            <th>STATUS</th>
-            <th>TOTAL</th>
-            <th>OUTSTANDING</th>
-          </tr>
-        </thead>
-        <tbody>
-          {invoices.map((invoice) => {
-            const balance = Math.max(0, invoice.total - invoice.amount_paid);
-            const status =
-              invoice.status === "void"
-                ? "Reversed"
-                : invoice.status === "draft"
-                  ? "Draft"
-                  : invoice.payment_status === "paid"
-                    ? "Paid"
-                    : invoice.due_date < today
-                      ? "Overdue"
-                      : invoice.payment_status === "partially_paid"
-                        ? "Partly paid"
-                        : "Issued";
-            return (
-              <tr key={invoice.id}>
-                <td>
-                  <Button variant="link" onClick={() => onOpen(invoice.id)}>
-                    {invoice.invoice_number ?? "Draft invoice"}
-                    <ArrowUpRight />
-                  </Button>
-                </td>
-                <td>
-                  {customers.find((customer) => customer.id === invoice.customer_id)?.name ??
-                    "Customer"}
-                </td>
-                <td>
-                  {invoice.issue_date}
-                  <small className="table-secondary">Due {invoice.due_date}</small>
-                </td>
-                <td>
-                  <span
-                    className={
-                      status === "Overdue"
-                        ? "books-status overdue"
-                        : status === "Paid"
-                          ? "status-tag"
-                          : "neutral-tag"
-                    }
-                  >
-                    {status}
-                  </span>
-                </td>
-                <td>{formatMoney(invoice.total, currency)}</td>
-                <td>{invoice.status === "void" ? "—" : formatMoney(balance, currency)}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      {!invoices.length && (
-        <div className="empty-state">
-          <ReceiptText />
-          <h3>No invoices to show</h3>
-          <p>Draft and issued invoices will appear here.</p>
-        </div>
-      )}
-    </div>
   );
 }

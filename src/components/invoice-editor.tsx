@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Plus, Trash2, LoaderCircle, Send, ReceiptText, RotateCcw } from "lucide-react";
+import { Copy, Eye, Plus, Trash2, LoaderCircle, Send, ReceiptText, RotateCcw, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -20,6 +21,21 @@ import type { getBooks } from "@/lib/books.functions";
 import { useFormErrors } from "@/hooks/use-form-errors";
 import { PostingConfirm, type ConfirmRow } from "./posting-confirm";
 import { useBooksToday } from "./books-zone";
+import { invoiceDetailOptions } from "@/lib/books-daily.queries";
+import type { InvoiceDetail, InvoiceDocument, ItemRow } from "@/lib/books-daily";
+import { useAutosave } from "@/hooks/use-autosave";
+import { InvoiceOutput, InvoicePaper, ReceiptList, SharePanel } from "./invoice-document";
+import { PartyForm } from "./books-parties";
+import { Term } from "./books-list";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 type BooksData = Awaited<ReturnType<typeof getBooks>>;
 type Props = {
@@ -28,17 +44,61 @@ type Props = {
   currency: string;
   invoiceId: string | null;
   data: BooksData;
+  items: ItemRow[];
+  prefill?: InvoicePrefill | undefined;
   onClose: () => void;
+  onDuplicate: (prefill: InvoicePrefill) => void;
 };
-export function InvoiceEditor({
+/** What a duplicated invoice starts with: the same customer and lines, with new dates. */
+export type InvoicePrefill = {
+  customerId: string;
+  reference: string;
+  notes: string;
+  taxMode: "exclusive" | "inclusive";
+  lines: InvoiceLineInput[];
+};
+/** Opens a new invoice straight away, or loads an existing one before showing it. */
+export function InvoiceEditor(props: Props) {
+  const detail = useQuery({
+    ...invoiceDetailOptions(props.organisationId, props.legalEntityId, props.invoiceId ?? ""),
+    enabled: Boolean(props.invoiceId),
+  });
+  if (!props.invoiceId) return <InvoiceForm {...props} />;
+  if (detail.data) return <InvoiceForm {...props} detail={detail.data} key={detail.data.invoice.status} />;
+  return (
+    <Dialog open onOpenChange={(value) => !value && props.onClose()}>
+      <DialogContent>
+        <DialogTitle>Invoice</DialogTitle>
+        <DialogDescription>{detail.isError ? "This invoice could not be opened." : "Opening the invoice…"}</DialogDescription>
+        {detail.isError ? (
+          <div className="empty-state">
+            <p role="alert">{detail.error.message}</p>
+            <Button variant="outline" onClick={() => detail.refetch()}>
+              Try again
+            </Button>
+          </div>
+        ) : (
+          <div className="empty-state" role="status">
+            <LoaderCircle className="animate-spin" />
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+function InvoiceForm({
   organisationId,
   legalEntityId,
   currency: entityCurrency,
   invoiceId,
   data,
+  items,
+  prefill,
+  detail,
   onClose,
-}: Props) {
-  const existing = data.invoices.find((invoice) => invoice.id === invoiceId);
+  onDuplicate,
+}: Props & { detail?: InvoiceDetail }) {
+  const existing = detail?.invoice;
   const today = useBooksToday();
   const fe = useFormErrors();
   // Keeps the saved draft so a retry after a failed posting updates it instead of creating another.
@@ -58,9 +118,7 @@ export function InvoiceEditor({
     (account) =>
       account.active && (account.cash_equivalent || ["bank", "cash", "mobile_money"].includes(account.system_key ?? "")),
   );
-  const existingLines = data.lines
-    .filter((line) => line.invoice_id === invoiceId)
-    .sort((a, b) => a.position - b.position);
+  const existingLines = [...(detail?.lines ?? [])].sort((a, b) => a.position - b.position);
   const blankLine = (): InvoiceLineInput => ({
     description: "",
     revenueAccountId: revenueAccounts[0]?.id ?? "",
@@ -69,17 +127,15 @@ export function InvoiceEditor({
     discountRate: 0,
     taxRateId: "",
   });
-  const [customerId, setCustomerId] = useState(
-    existing?.customer_id ?? "",
-  );
+  const [customerId, setCustomerId] = useState(existing?.customer_id ?? prefill?.customerId ?? "");
   const [issueDate, setIssueDate] = useState(existing?.issue_date ?? today);
   const [dueDate, setDueDate] = useState(
     existing?.due_date ?? addDays(today, data.settings?.payment_terms_days ?? 30),
   );
-  const [reference, setReference] = useState(existing?.customer_reference ?? "");
-  const [notes, setNotes] = useState(existing?.notes ?? "");
+  const [reference, setReference] = useState(existing?.customer_reference ?? prefill?.reference ?? "");
+  const [notes, setNotes] = useState(existing?.notes ?? prefill?.notes ?? "");
   const [taxMode, setTaxMode] = useState<"exclusive" | "inclusive">(
-    (existing?.tax_mode as "exclusive" | "inclusive") ?? "exclusive",
+    (existing?.tax_mode as "exclusive" | "inclusive" | undefined) ?? prefill?.taxMode ?? "exclusive",
   );
   const [lines, setLines] = useState<InvoiceLineInput[]>(
     existingLines.length
@@ -91,8 +147,96 @@ export function InvoiceEditor({
           discountRate: line.discount_rate,
           taxRateId: line.tax_rate_id ?? "",
         }))
-      : [blankLine()],
+      : prefill?.lines.length
+        ? prefill.lines
+        : [blankLine()],
   );
+  const [newCustomer, setNewCustomer] = useState(false);
+  const [preview, setPreview] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  // Unfinished progress is kept on this device until the draft is saved or discarded.
+  const snapshot = { customerId, issueDate, dueDate, reference, notes, taxMode, lines };
+  const autosave = useAutosave(
+    `vermaak-invoice:${organisationId}:${legalEntityId}:${invoiceId ?? "new"}`,
+    snapshot,
+    !readOnly && !prefill,
+  );
+  const [restoredNotice, setRestoredNotice] = useState(Boolean(autosave.restored));
+  useEffect(() => {
+    const saved = autosave.restored;
+    if (!saved) return;
+    setCustomerId(saved.customerId);
+    setIssueDate(saved.issueDate);
+    setDueDate(saved.dueDate);
+    setReference(saved.reference);
+    setNotes(saved.notes);
+    setTaxMode(saved.taxMode);
+    if (Array.isArray(saved.lines) && saved.lines.length) setLines(saved.lines);
+    // Runs once when the form opens with saved progress.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const unsaved = autosave.dirty || Boolean(prefill && !readOnly);
+  const requestClose = () => (unsaved && !busy ? setLeaving(true) : onClose());
+  const customers = data.customers.filter(
+    (customer) =>
+      ["customer", "both"].includes(customer.kind) &&
+      (!customer.archived_at || customer.id === customerId),
+  );
+  const activeItems = items.filter((item) => !item.archived_at);
+  function draftDocument(): InvoiceDocument {
+    const party = data.customers.find((customer) => customer.id === customerId);
+    const settings = data.settings;
+    return {
+      business: {
+        name: settings?.business_name || "Your business",
+        address: settings?.business_address ?? "",
+        phone: settings?.business_phone ?? "",
+        email: settings?.business_email ?? "",
+        tin: settings?.business_tin ?? "",
+        vatNumber: settings?.tax_registered ? settings.tax_registration_number : "",
+        paymentInstructions: settings?.payment_instructions ?? "",
+        logo: settings?.logo_data ?? "",
+      },
+      customer: {
+        name: party?.name ?? "Customer not chosen yet",
+        address: party?.billing_address ?? "",
+        email: party?.email ?? "",
+        telephone: party?.telephone ?? "",
+        tin: party?.tax_id ?? "",
+      },
+      invoice: {
+        id: savedId ?? "draft",
+        number: "Draft",
+        status: "draft",
+        paymentStatus: "unpaid",
+        issueDate,
+        dueDate,
+        reference,
+        notes,
+        taxMode,
+        currency: entityCurrency,
+        subtotal: totals.subtotal,
+        discount: totals.discount,
+        tax: totals.tax,
+        total: totals.total,
+        paid: 0,
+      },
+      lines: lines.map((line) => {
+        const one = calculateInvoiceTotals([line], data.taxes, taxMode);
+        const tax = data.taxes.find((item) => item.id === line.taxRateId);
+        return {
+          description: line.description,
+          quantity: line.quantity,
+          unitPrice: line.unitPrice,
+          discountRate: line.discountRate,
+          net: one.subtotal,
+          tax: one.tax,
+          total: one.total,
+          taxLabel: tax ? `${tax.code} ${tax.rate}%` : "",
+        };
+      }),
+    };
+  }
   const [busy, setBusy] = useState(false);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [receiptAmount, setReceiptAmount] = useState(
@@ -156,18 +300,19 @@ export function InvoiceEditor({
         const id = await save({ data: parsed });
         saved = true;
         setSavedId(id);
+        autosave.clear(snapshot);
         if (postAfterSave) await post({ data: { organisationId, legalEntityId, invoiceId: id } });
         await refresh();
-        toast.success(postAfterSave ? "Invoice posted to the ledger" : "Draft invoice saved");
+        toast.success(postAfterSave ? "Invoice finalised and added to your accounts" : "Draft invoice saved");
         onClose();
       } catch (cause) {
         if (saved) {
           await refresh();
           fe.fail(
             new Error(
-              `Your invoice was saved as a draft but could not be posted: ${cause instanceof Error ? cause.message : "please try again"}. Correct this and try again — the same draft will be updated.`,
+              `Your invoice was saved as a draft but could not be finalised: ${cause instanceof Error ? cause.message : "please try again"}. Correct this and try again — the same draft will be updated.`,
             ),
-            "Unable to post invoice",
+            "Unable to finalise the invoice",
           );
         } else fe.fail(cause, "Unable to save invoice");
       } finally {
@@ -177,8 +322,8 @@ export function InvoiceEditor({
     };
     if (!postAfterSave) return run();
     setConfirm({
-      title: "Post this invoice?",
-      label: "Post invoice",
+      title: "Finalise this invoice?",
+      label: "Finalise invoice",
       rows: [
         { label: "Invoice date", value: parsed.issueDate },
         { label: "Customer", value: customerName(parsed.customerId) },
@@ -219,10 +364,10 @@ export function InvoiceEditor({
         try {
           await receipt({ data: parsed });
           await refresh();
-          toast.success("Receipt posted and allocated to the invoice");
+          toast.success("Payment recorded against the invoice");
           onClose();
         } catch (cause) {
-          fe.fail(cause, "Unable to record receipt");
+          fe.fail(cause, "Unable to record the payment");
         } finally {
           setBusy(false);
           setConfirm(null);
@@ -241,22 +386,22 @@ export function InvoiceEditor({
     });
     if (!parsed) return;
     setConfirm({
-      title: "Reverse this invoice?",
-      label: "Post reversal",
+      title: "Cancel this invoice?",
+      label: "Cancel invoice",
       rows: [
-        { label: "Reversal date", value: today },
+        { label: "Cancelled on", value: today },
         { label: "Customer", value: customerName(existing.customer_id) },
-        { label: "Total reversed", value: formatMoney(existing.total, currency) },
+        { label: "Amount cancelled", value: formatMoney(existing.total, currency) },
       ],
       run: async () => {
         setBusy(true);
         try {
           await reverse({ data: parsed });
           await refresh();
-          toast.success("Reversal journal posted");
+          toast.success("Invoice cancelled. A reversing entry was added to your accounts.");
           onClose();
         } catch (cause) {
-          fe.fail(cause, "Unable to reverse invoice");
+          fe.fail(cause, "Unable to cancel the invoice");
         } finally {
           setBusy(false);
           setConfirm(null);
@@ -268,7 +413,7 @@ export function InvoiceEditor({
     <Dialog
       open
       onOpenChange={(value) => {
-        if (!value && !busy) onClose();
+        if (!value && !busy) requestClose();
       }}
     >
       <DialogContent className="invoice-dialog">
@@ -277,78 +422,39 @@ export function InvoiceEditor({
         </DialogTitle>
         <DialogDescription>
           {readOnly
-            ? "Issued accounting documents are immutable. Receipts and corrections create separate journals."
-            : "Drafts do not affect reports. Posting creates a balanced, immutable journal."}
+            ? "A finalised invoice cannot be edited. Record payments against it, or cancel it if it is wrong."
+            : "A draft does not affect your accounts. Finalise it when it is ready to send."}
         </DialogDescription>
         {readOnly && existing ? (
           <>
-            <div className="invoice-document-meta">
-              <span>
-                Customer
-                <strong>
-                  {data.customers.find((customer) => customer.id === existing.customer_id)?.name ??
-                    "Customer"}
-                </strong>
-              </span>
-              <span>
-                Issue date<strong>{existing.issue_date}</strong>
-              </span>
-              <span>
-                Due date<strong>{existing.due_date}</strong>
-              </span>
-              <span>
-                Status
-                <strong>
-                  {existing.status === "void"
-                    ? "Reversed"
-                    : existing.payment_status.replaceAll("_", " ")}
-                </strong>
-              </span>
+            <div className="invoice-toolbar">
+              <InvoiceOutput document={detail!.document} />
+              {data.canManage && (
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    onDuplicate({
+                      customerId: existing.customer_id,
+                      reference: existing.customer_reference,
+                      notes: existing.notes,
+                      taxMode: existing.tax_mode === "inclusive" ? "inclusive" : "exclusive",
+                      lines: existingLines.map((line) => ({
+                        description: line.description,
+                        revenueAccountId: line.revenue_account_id,
+                        quantity: line.quantity,
+                        unitPrice: line.unit_price,
+                        discountRate: line.discount_rate,
+                        taxRateId: line.tax_rate_id ?? "",
+                      })),
+                    })
+                  }
+                >
+                  <Copy />
+                  Duplicate
+                </Button>
+              )}
             </div>
-            <div className="data-table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>DESCRIPTION</th>
-                    <th>QTY</th>
-                    <th>RATE</th>
-                    <th>NET</th>
-                    <th>TAX</th>
-                    <th>TOTAL</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {existingLines.map((line) => (
-                    <tr key={line.id}>
-                      <td>{line.description}</td>
-                      <td>{line.quantity}</td>
-                      <td>{formatMoney(line.unit_price, currency)}</td>
-                      <td>{formatMoney(line.net_amount, currency)}</td>
-                      <td>{formatMoney(line.tax_amount, currency)}</td>
-                      <td>{formatMoney(line.line_total, currency)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <InvoiceTotals
-              subtotal={existing.subtotal}
-              discount={existing.discount_total}
-              tax={existing.tax_total}
-              total={existing.total}
-              currency={currency}
-            />
-            <div className="invoice-balance">
-              <span>
-                Paid<strong>{formatMoney(existing.amount_paid, currency)}</strong>
-              </span>
-              <span>
-                Outstanding<strong>{formatMoney(outstanding, currency)}</strong>
-              </span>
-              <span>
-                Journal<strong>{existing.journal_entry_id ? "Posted" : "—"}</strong>
-              </span>
-            </div>
+            <InvoicePaper document={detail!.document} />
             {existing.status === "issued" && outstanding > 0 && data.canPost && (
               <div className="invoice-action-section">
                 {!receiptOpen ? (
@@ -433,12 +539,12 @@ export function InvoiceEditor({
                 {!reverseOpen ? (
                   <Button variant="outline" onClick={() => setReverseOpen(true)}>
                     <RotateCcw />
-                    Reverse invoice
+                    Cancel this invoice
                   </Button>
                 ) : (
                   <form onSubmit={submitReverse} className="platform-form" noValidate>
                     <label>
-                      Reason for reversal
+                      Why is this invoice being cancelled?
                       <Input
                         {...fe.field("reason")} aria-label="Reversal reason"
                         required
@@ -446,7 +552,7 @@ export function InvoiceEditor({
                         maxLength={500}
                         value={reason}
                         onChange={(event) => setReason(event.target.value)}
-                        placeholder="Explain why this invoice must be reversed"
+                        placeholder="For example: wrong customer or wrong amount"
                       />
                     {fe.error("reason")}</label>
                     <div className="form-actions">
@@ -454,16 +560,42 @@ export function InvoiceEditor({
                         Cancel
                       </Button>
                       <Button type="submit" variant="destructive" disabled={busy}>
-                        Post reversal
+                        Cancel invoice
                       </Button>
                     </div>
                   </form>
                 )}
               </div>
             )}
+            {detail && <ReceiptList detail={detail} />}
+            {detail && existing.status === "issued" && (
+              <SharePanel
+                organisationId={organisationId}
+                legalEntityId={legalEntityId}
+                detail={detail}
+                canManage={data.canManage}
+              />
+            )}
           </>
         ) : (
           <div className="invoice-edit-form">
+            {restoredNotice && (
+              <div className="section-note restored-note" role="status">
+                We restored changes you had not saved.
+                <Button
+                  variant="link"
+                  onClick={() => {
+                    autosave.clear();
+                    onClose();
+                  }}
+                >
+                  Discard them
+                </Button>
+                <Button variant="link" onClick={() => setRestoredNotice(false)}>
+                  Keep
+                </Button>
+              </div>
+            )}
             <div className="books-form-grid">
               <label>
                 Customer
@@ -474,15 +606,20 @@ export function InvoiceEditor({
                   onChange={(event) => setCustomerId(event.target.value)}
                 >
                   <option value="">Select customer</option>
-                  {data.customers
-                    .filter((customer) => ["customer", "both"].includes(customer.kind))
-                    .map((customer) => (
+                  {customers.map((customer) => (
                       <option key={customer.id} value={customer.id}>
                         {customer.name}
                       </option>
                     ))}
                 </select>
-              {fe.error("customerId")}</label>
+              {fe.error("customerId")}
+                {data.canManage && (
+                  <Button type="button" variant="link" className="inline-add" onClick={() => setNewCustomer(true)}>
+                    <UserPlus />
+                    New customer
+                  </Button>
+                )}
+              </label>
               <label>
                 Customer reference
                 <Input
@@ -523,14 +660,45 @@ export function InvoiceEditor({
                   value={taxMode}
                   onChange={(event) => setTaxMode(event.target.value as "exclusive" | "inclusive")}
                 >
-                  <option value="exclusive">Tax exclusive</option>
-                  <option value="inclusive">Tax inclusive</option>
+                  <option value="exclusive">Before tax (tax added on top)</option>
+                  <option value="inclusive">Including tax</option>
                 </select>
               </label>
             </div>
             <div className="invoice-lines">
               {lines.map((line, index) => (
                 <div className="invoice-line" key={index}>
+                  {activeItems.length > 0 && (
+                    <label className="invoice-line-item">
+                      Product or service
+                      <select
+                        aria-label={`Line ${index + 1} product or service`}
+                        value=""
+                        onChange={(event) => {
+                          const item = activeItems.find((entry) => entry.id === event.target.value);
+                          if (!item) return;
+                          updateLine(index, {
+                            description: item.description || item.name,
+                            unitPrice: item.unit_price,
+                            ...(item.income_account_id && revenueAccounts.some((account) => account.id === item.income_account_id)
+                              ? { revenueAccountId: item.income_account_id }
+                              : {}),
+                            taxRateId:
+                              item.tax_rate_id && effectiveTaxes.some((tax) => tax.id === item.tax_rate_id)
+                                ? item.tax_rate_id
+                                : "",
+                          });
+                        }}
+                      >
+                        <option value="">Choose a saved item…</option>
+                        {activeItems.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
                   <label>
                     Description
                     <Input
@@ -543,7 +711,7 @@ export function InvoiceEditor({
                     />
                   {fe.error(`lines.${index}.description`)}</label>
                   <label>
-                    Revenue account
+                    Income account
                     <select
                       {...fe.field(`lines.${index}.revenueAccountId`)} aria-label={`Line ${index + 1} revenue account`}
                       required
@@ -651,8 +819,12 @@ export function InvoiceEditor({
             {fe.error("notes")}</label>
             <InvoiceTotals {...totals} currency={currency} />
             <div className="form-actions">
-              <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
+              <Button type="button" variant="outline" disabled={busy} onClick={requestClose}>
                 Cancel
+              </Button>
+              <Button type="button" variant="outline" onClick={() => setPreview(true)}>
+                <Eye />
+                Preview
               </Button>
               {data.canManage && (
                 <Button
@@ -666,13 +838,58 @@ export function InvoiceEditor({
               )}
               {data.canPost && (
                 <Button type="button" disabled={busy} onClick={() => submit(true)}>
-                  {busy ? <LoaderCircle className="animate-spin" /> : <Send />}Save & post
+                  {busy ? <LoaderCircle className="animate-spin" /> : <Send />}Save & finalise
                 </Button>
               )}
             </div>
           </div>
         )}
         {fe.summary}
+        {!readOnly && data.canPost && (
+          <p className="list-count">
+            <Term name="Finalise">What does finalise mean?</Term>
+          </p>
+        )}
+        {newCustomer && (
+          <PartyForm
+            organisationId={organisationId}
+            kind="customer"
+            onClose={() => setNewCustomer(false)}
+            onSaved={(id) => {
+              setNewCustomer(false);
+              void refresh().then(() => setCustomerId(id));
+            }}
+          />
+        )}
+        <Dialog open={preview} onOpenChange={setPreview}>
+          <DialogContent className="invoice-dialog">
+            <DialogTitle>Invoice preview</DialogTitle>
+            <DialogDescription>This is how your customer will see it once it is finalised.</DialogDescription>
+            {preview && <InvoicePaper document={draftDocument()} />}
+          </DialogContent>
+        </Dialog>
+        <AlertDialog open={leaving} onOpenChange={setLeaving}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Leave without saving?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This invoice has changes that are not saved as a draft yet.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Keep editing</AlertDialogCancel>
+              <Button
+                variant="destructive"
+                onClick={() => {
+                  autosave.clear();
+                  onClose();
+                }}
+              >
+                Discard changes
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
         <PostingConfirm
           open={confirm !== null}
           title={confirm?.title ?? ""}

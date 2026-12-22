@@ -284,40 +284,132 @@ export type Database = {
           },
         ]
       }
+      books_items: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          description: string
+          id: string
+          income_account_id: string | null
+          kind: string
+          legal_entity_id: string
+          name: string
+          organisation_id: string
+          tax_rate_id: string | null
+          unit_price: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          description?: string
+          id?: string
+          income_account_id?: string | null
+          kind?: string
+          legal_entity_id: string
+          name: string
+          organisation_id: string
+          tax_rate_id?: string | null
+          unit_price?: number
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          description?: string
+          id?: string
+          income_account_id?: string | null
+          kind?: string
+          legal_entity_id?: string
+          name?: string
+          organisation_id?: string
+          tax_rate_id?: string | null
+          unit_price?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "books_items_income_account_id_fkey"
+            columns: ["income_account_id"]
+            isOneToOne: false
+            referencedRelation: "chart_of_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "books_items_organisation_id_legal_entity_id_fkey"
+            columns: ["organisation_id", "legal_entity_id"]
+            isOneToOne: false
+            referencedRelation: "books_settings"
+            referencedColumns: ["organisation_id", "legal_entity_id"]
+          },
+          {
+            foreignKeyName: "books_items_tax_rate_id_fkey"
+            columns: ["tax_rate_id"]
+            isOneToOne: false
+            referencedRelation: "books_tax_rates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       books_settings: {
         Row: {
+          business_address: string
+          business_email: string
+          business_name: string
+          business_phone: string
+          business_tin: string
           created_at: string
           financial_year_start_month: number
           invoice_prefix: string
           legal_entity_id: string
+          logo_data: string
           next_invoice_number: number
           organisation_id: string
+          payment_instructions: string
           payment_terms_days: number
+          setup_dismissed: boolean
           tax_registered: boolean
           tax_registration_number: string
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          business_address?: string
+          business_email?: string
+          business_name?: string
+          business_phone?: string
+          business_tin?: string
           created_at?: string
           financial_year_start_month?: number
           invoice_prefix?: string
           legal_entity_id: string
+          logo_data?: string
           next_invoice_number?: number
           organisation_id: string
+          payment_instructions?: string
           payment_terms_days?: number
+          setup_dismissed?: boolean
           tax_registered?: boolean
           tax_registration_number?: string
           updated_at?: string
         }
         Update: {
+          business_address?: string
+          business_email?: string
+          business_name?: string
+          business_phone?: string
+          business_tin?: string
           created_at?: string
           financial_year_start_month?: number
           invoice_prefix?: string
           legal_entity_id?: string
+          logo_data?: string
           next_invoice_number?: number
           organisation_id?: string
+          payment_instructions?: string
           payment_terms_days?: number
+          setup_dismissed?: boolean
           tax_registered?: boolean
           tax_registration_number?: string
           updated_at?: string
@@ -425,6 +517,7 @@ export type Database = {
       }
       business_parties: {
         Row: {
+          archived_at: string | null
           billing_address: string
           created_at: string
           email: string
@@ -438,6 +531,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          archived_at?: string | null
           billing_address?: string
           created_at?: string
           email?: string
@@ -450,6 +544,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          archived_at?: string | null
           billing_address?: string
           created_at?: string
           email?: string
@@ -611,6 +706,45 @@ export type Database = {
           },
         ]
       }
+      invoice_events: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          id: string
+          invoice_id: string
+          kind: string
+          legal_entity_id: string
+          organisation_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          invoice_id: string
+          kind: string
+          legal_entity_id: string
+          organisation_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          invoice_id?: string
+          kind?: string
+          legal_entity_id?: string
+          organisation_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_events_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       invoice_lines: {
         Row: {
           description: string
@@ -692,6 +826,57 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "books_tax_rates"
             referencedColumns: ["organisation_id", "legal_entity_id", "id"]
+          },
+        ]
+      }
+      invoice_share_links: {
+        Row: {
+          created_at: string
+          created_by: string
+          expires_at: string
+          id: string
+          invoice_id: string
+          last_viewed_at: string | null
+          legal_entity_id: string
+          organisation_id: string
+          revoked_at: string | null
+          token_hash: string
+          view_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          expires_at: string
+          id?: string
+          invoice_id: string
+          last_viewed_at?: string | null
+          legal_entity_id: string
+          organisation_id: string
+          revoked_at?: string | null
+          token_hash: string
+          view_count?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          expires_at?: string
+          id?: string
+          invoice_id?: string
+          last_viewed_at?: string | null
+          legal_entity_id?: string
+          organisation_id?: string
+          revoked_at?: string | null
+          token_hash?: string
+          view_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_share_links_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -1961,6 +2146,10 @@ export type Database = {
         Args: { p_entity: string; p_order: string; p_org: string }
         Returns: undefined
       }
+      archive_business_party: {
+        Args: { p_archive: boolean; p_id: string; p_org: string }
+        Returns: undefined
+      }
       books_assert_scope: {
         Args: {
           p_date?: string
@@ -1974,6 +2163,7 @@ export type Database = {
         Args: { p_entity: string; p_org: string; p_start: string }
         Returns: string
       }
+      books_invoice_document: { Args: { p_invoice: string }; Returns: Json }
       books_is_money_account: {
         Args: { p_account: string; p_entity: string; p_org: string }
         Returns: boolean
@@ -2008,6 +2198,15 @@ export type Database = {
       }
       create_invoice: {
         Args: { p_entity: string; p_org: string; p_payload: Json }
+        Returns: string
+      }
+      create_invoice_share_link: {
+        Args: {
+          p_days: number
+          p_entity: string
+          p_invoice: string
+          p_org: string
+        }
         Returns: string
       }
       create_organisation: {
@@ -2076,11 +2275,20 @@ export type Database = {
         Returns: Json
       }
       get_dashboard: { Args: { p_org: string }; Returns: Json }
+      get_invoice_detail: {
+        Args: { p_entity: string; p_invoice: string; p_org: string }
+        Returns: Json
+      }
       get_organisation_team: { Args: { p_org: string }; Returns: Json }
+      get_party_profile: {
+        Args: { p_entity: string; p_org: string; p_party: string }
+        Returns: Json
+      }
       get_received_invitations: {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      get_shared_invoice: { Args: { p_token: string }; Returns: Json }
       get_supplier_bill_detail: {
         Args: { p_bill: string; p_entity: string; p_org: string }
         Returns: Json
@@ -2097,6 +2305,14 @@ export type Database = {
         Args: { p_entity: string; p_org: string; p_payload: Json }
         Returns: string
       }
+      import_books_items: {
+        Args: { p_entity: string; p_org: string; p_rows: Json }
+        Returns: Json
+      }
+      import_business_parties: {
+        Args: { p_kind: string; p_org: string; p_rows: Json }
+        Returns: Json
+      }
       initialise_books: {
         Args: { p_entity: string; p_org: string }
         Returns: undefined
@@ -2107,6 +2323,51 @@ export type Database = {
       }
       is_active_member: { Args: { org: string }; Returns: boolean }
       is_organisation_owner: { Args: { org: string }; Returns: boolean }
+      list_books_invoices: {
+        Args: {
+          p_customer: string
+          p_desc: boolean
+          p_entity: string
+          p_limit: number
+          p_offset: number
+          p_org: string
+          p_search: string
+          p_sort: string
+          p_status: string
+        }
+        Returns: Json
+      }
+      list_books_ledger: {
+        Args: {
+          p_account: string
+          p_entity: string
+          p_from: string
+          p_limit: number
+          p_offset: number
+          p_org: string
+          p_search: string
+          p_to: string
+        }
+        Returns: Json
+      }
+      list_business_parties: {
+        Args: {
+          p_archived: boolean
+          p_desc: boolean
+          p_entity: string
+          p_kind: string
+          p_limit: number
+          p_offset: number
+          p_org: string
+          p_search: string
+          p_sort: string
+        }
+        Returns: Json
+      }
+      log_invoice_shared: {
+        Args: { p_entity: string; p_invoice: string; p_org: string }
+        Returns: undefined
+      }
       mark_notifications_read: { Args: { p_ids: string[] }; Returns: undefined }
       match_bank_statement_line: {
         Args: {
@@ -2138,6 +2399,16 @@ export type Database = {
       }
       post_invoice: {
         Args: { p_entity: string; p_invoice: string; p_org: string }
+        Returns: string
+      }
+      post_opening_balances: {
+        Args: {
+          p_date: string
+          p_entity: string
+          p_key: string
+          p_lines: Json
+          p_org: string
+        }
         Returns: string
       }
       post_supplier_bill: {
@@ -2184,9 +2455,21 @@ export type Database = {
         }
         Returns: string
       }
+      revoke_invoice_share_link: {
+        Args: { p_entity: string; p_link: string; p_org: string }
+        Returns: undefined
+      }
       revoke_team_invitation: {
         Args: { p_invite: string; p_org: string }
         Returns: undefined
+      }
+      save_books_business: {
+        Args: { p_entity: string; p_org: string; p_payload: Json }
+        Returns: undefined
+      }
+      save_books_item: {
+        Args: { p_entity: string; p_id: string; p_org: string; p_payload: Json }
+        Returns: string
       }
       save_books_settings: {
         Args: { p_entity: string; p_org: string; p_payload: Json }

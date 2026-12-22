@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   Plus,
@@ -33,6 +33,9 @@ export function PurchasesPanel({
   offset,
   setOffset,
   refresh,
+  view: urlView,
+  record,
+  onRecord,
 }: {
   organisationId: string;
   legalEntityId: string;
@@ -44,8 +47,12 @@ export function PurchasesPanel({
   offset: number;
   setOffset: (v: number) => void;
   refresh: () => Promise<unknown>;
+  view: string;
+  record: string;
+  onRecord: (record: string) => void;
 }) {
-  const [view, setView] = useState("bills");
+  // The page (bills, orders, payments made) comes from the Books address.
+  const view = ["bills", "orders", "vouchers"].includes(urlView) ? urlView : "bills";
   const [editor, setEditor] = useState<{
     detail: BillDetail | null;
     orderPayload?: PurchasePayload;
@@ -66,8 +73,7 @@ export function PurchasesPanel({
   const [loading, setLoading] = useState(false);
   const fetchDetail = useServerFn(getSupplierBillDetail);
   const addSupplier = useServerFn(saveCustomer);
-  const suppliers = base.customers.filter((p) => ["supplier", "both"].includes(p.kind));
-  async function openBill(id: string) {
+    async function openBill(id: string) {
     setLoading(true);
     setError("");
     try {
@@ -79,6 +85,13 @@ export function PurchasesPanel({
       setLoading(false);
     }
   }
+  // The open bill is part of the Books address, so refresh, Back and shared links reopen it.
+  useEffect(() => {
+    if (!record) setEditor(null);
+    else if (record === "new") setEditor({ detail: null, isOrder: view === "orders" });
+    else void openBill(record);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [record]);
   async function saveSupplier(event: React.FormEvent) {
     event.preventDefault();
     const valid = fe.check(customerSchema, { organisationId, ...supplier, kind: "supplier" });
@@ -98,30 +111,14 @@ export function PurchasesPanel({
   return (
     <>
       <div className="finance-toolbar">
-        <div className="finance-segments">
-          {[
-            { id: "bills", label: "Bills", icon: ReceiptText },
-            { id: "orders", label: "Purchase orders", icon: ClipboardCheck },
-            { id: "suppliers", label: "Suppliers", icon: Users },
-            { id: "vouchers", label: "Payment vouchers", icon: CreditCard },
-          ].map((item) => (
-            <Button
-              key={item.id}
-              variant={view === item.id ? "secondary" : "ghost"}
-              onClick={() => setView(item.id)}
-            >
-              <item.icon />
-              {item.label}
-            </Button>
-          ))}
-        </div>
+        <span />
         {base.canManage && (
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => setSupplierOpen(true)}>
               <Users />
               Add supplier
             </Button>
-            <Button onClick={() => setEditor({ detail: null, isOrder: view === "orders" })}>
+            <Button onClick={() => onRecord("new")}>
               <Plus />
               {view === "orders" ? "New order" : "New bill"}
             </Button>
@@ -179,7 +176,7 @@ export function PurchasesPanel({
                         title="Open bill"
                         aria-label={`Open ${b.bill_number}`}
                         disabled={loading}
-                        onClick={() => void openBill(b.id)}
+                        onClick={() => onRecord(b.id)}
                       >
                         <Eye />
                       </Button>
@@ -295,38 +292,6 @@ export function PurchasesPanel({
           </div>
         </>
       )}
-      {view === "suppliers" && (
-        <div className="data-table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Supplier</th>
-                <th>Email</th>
-                <th>Telephone</th>
-                <th>Tax ID</th>
-                <th>Billing address</th>
-              </tr>
-            </thead>
-            <tbody>
-              {suppliers.map((p) => (
-                <tr key={p.id}>
-                  <td>{p.name}</td>
-                  <td>{p.email || "—"}</td>
-                  <td>{p.telephone || "—"}</td>
-                  <td>{p.tax_id || "—"}</td>
-                  <td>{p.billing_address || "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {!suppliers.length && (
-            <div className="empty-state">
-              <Users />
-              <h3>No suppliers</h3>
-            </div>
-          )}
-        </div>
-      )}
       {view === "vouchers" && (
         <>
           <p className="text-xs text-muted-foreground mb-3">Latest 100 payment vouchers</p>
@@ -373,7 +338,11 @@ export function PurchasesPanel({
           data={base}
           execute={execute}
           busy={busy}
-          onClose={() => setEditor(null)}
+          onSupplierAdded={refresh}
+          onClose={() => {
+            setEditor(null);
+            if (record) onRecord("");
+          }}
         />
       )}
       <PostingConfirm

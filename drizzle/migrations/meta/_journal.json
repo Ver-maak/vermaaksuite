@@ -127,6 +127,20 @@
       "when": 1797943108120,
       "tag": "0017_phase2_app_activation_dashboard",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797943910889,
+      "tag": "0018_phase3_books_daily_work",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797944336191,
+      "tag": "0019_phase3_paged_ledger",
+      "breakpoints": true
     }
   ]
 }

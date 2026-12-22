@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus, Trash2, Send, CreditCard, Save } from "lucide-react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -6,6 +6,18 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dial
 import { addDays, formatMoney } from "@/lib/books";
 import { useFormErrors } from "@/hooks/use-form-errors";
 import { PostingConfirm, type ConfirmRow } from "./posting-confirm";
+import { useAutosave } from "@/hooks/use-autosave";
+import { PartyForm } from "./books-parties";
+import { UserPlus } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useBooksToday } from "./books-zone";
 import {
   purchasePayloadSchema,
@@ -31,6 +43,7 @@ export function SupplierBillEditor({
   execute,
   busy,
   onClose,
+  onSupplierAdded,
 }: {
   organisationId: string;
   legalEntityId: string;
@@ -43,6 +56,7 @@ export function SupplierBillEditor({
   execute: FinanceExecute;
   busy: boolean;
   onClose: () => void;
+  onSupplierAdded: () => Promise<unknown>;
 }) {
   const bill = detail?.bill;
   const today = useBooksToday();
@@ -97,6 +111,22 @@ export function SupplierBillEditor({
           })) ?? [emptyLine()],
         },
   );
+  const posted = bill?.status === "posted";
+  const [newSupplier, setNewSupplier] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  // Unfinished progress is kept on this device until the draft is saved or discarded.
+  const autosave = useAutosave(
+    `vermaak-${isOrder ? "order" : "bill"}:${organisationId}:${legalEntityId}:${bill?.id ?? "new"}`,
+    payload,
+    !posted && !orderPayload,
+  );
+  const [restoredNotice, setRestoredNotice] = useState(Boolean(autosave.restored));
+  useEffect(() => {
+    if (autosave.restored) setPayload(autosave.restored);
+    // Runs once when the form opens with saved progress.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const requestClose = () => (autosave.dirty && !busy ? setLeaving(true) : onClose());
   const [payOpen, setPayOpen] = useState(false);
   const [payment, setPayment] = useState(() => ({
     amount: bill ? bill.total - bill.amount_paid : 0,
@@ -105,7 +135,6 @@ export function SupplierBillEditor({
     reference: "",
     idempotencyKey: crypto.randomUUID(),
   }));
-  const posted = bill?.status === "posted";
   const taxes = data.taxes.filter(
     (t) =>
       t.active &&
@@ -141,6 +170,7 @@ export function SupplierBillEditor({
     if (!valid) return;
     try {
       await persist(valid);
+      autosave.clear(payload);
       onClose();
     } catch (cause) {
       fe.fail(cause, "Unable to save purchase");
@@ -150,8 +180,8 @@ export function SupplierBillEditor({
     const valid = fe.check(purchasePayloadSchema, payload);
     if (!valid) return;
     setConfirm({
-      title: "Post this supplier bill?",
-      label: "Post bill",
+      title: "Finalise this supplier bill?",
+      label: "Finalise bill",
       rows: [
         { label: "Bill date", value: valid.issueDate },
         { label: "Supplier", value: supplierName(valid.supplierId) },
@@ -168,7 +198,7 @@ export function SupplierBillEditor({
           fe.fail(
             id
               ? new Error(
-                  `Your bill was saved as a draft but could not be posted: ${cause instanceof Error ? cause.message : "please try again"}. Correct this and try again — the same draft will be updated.`,
+                  `Your bill was saved as a draft but could not be finalised: ${cause instanceof Error ? cause.message : "please try again"}. Correct this and try again — the same draft will be updated.`,
                 )
               : cause,
             "Unable to save bill",
@@ -215,7 +245,7 @@ export function SupplierBillEditor({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !busy) onClose();
+        if (!open && !busy) requestClose();
       }}
     >
       <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
@@ -224,7 +254,7 @@ export function SupplierBillEditor({
         </DialogTitle>
         <DialogDescription>
           {posted
-            ? `Posted · ${bill.currency} · ${bill.issue_date}`
+            ? `Finalised · ${bill.currency} · ${bill.issue_date}`
             : isOrder
               ? "Purchase order draft"
               : "Supplier bill draft"}
@@ -380,14 +410,21 @@ export function SupplierBillEditor({
                 >
                   <option value="">Select supplier</option>
                   {data.customers
-                    .filter((p) => ["supplier", "both"].includes(p.kind))
+                    .filter((p) => ["supplier", "both"].includes(p.kind) && (!p.archived_at || p.id === payload.supplierId))
                     .map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name}
                       </option>
                     ))}
                 </select>
-              {fe.error("supplierId")}</label>
+              {fe.error("supplierId")}
+                {data.canManage && (
+                  <Button type="button" variant="link" className="inline-add" onClick={() => setNewSupplier(true)}>
+                    <UserPlus />
+                    New supplier
+                  </Button>
+                )}
+              </label>
               <label>
                 Supplier reference
                 <Input
@@ -573,16 +610,64 @@ export function SupplierBillEditor({
               {!isOrder && data.canPost && data.canManage && (
                 <Button type="button" variant="secondary" disabled={busy} onClick={saveAndPost}>
                   <Send />
-                  Save & post
+                  Save & finalise
                 </Button>
               )}
-              <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
+              <Button type="button" variant="outline" disabled={busy} onClick={requestClose}>
                 Cancel
               </Button>
             </div>
           </form>
         )}
         {fe.summary}
+        {restoredNotice && !posted && (
+          <div className="section-note restored-note" role="status">
+            We restored changes you had not saved.
+            <Button
+              variant="link"
+              onClick={() => {
+                autosave.clear();
+                onClose();
+              }}
+            >
+              Discard them
+            </Button>
+            <Button variant="link" onClick={() => setRestoredNotice(false)}>
+              Keep
+            </Button>
+          </div>
+        )}
+        {newSupplier && (
+          <PartyForm
+            organisationId={organisationId}
+            kind="supplier"
+            onClose={() => setNewSupplier(false)}
+            onSaved={(id) => {
+              setNewSupplier(false);
+              void onSupplierAdded().then(() => setPayload((v) => ({ ...v, supplierId: id })));
+            }}
+          />
+        )}
+        <AlertDialog open={leaving} onOpenChange={setLeaving}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Leave without saving?</AlertDialogTitle>
+              <AlertDialogDescription>This form has changes that are not saved as a draft yet.</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Keep editing</AlertDialogCancel>
+              <Button
+                variant="destructive"
+                onClick={() => {
+                  autosave.clear();
+                  onClose();
+                }}
+              >
+                Discard changes
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
         <PostingConfirm
           open={confirm !== null}
           title={confirm?.title ?? ""}
