@@ -1,3 +1,5 @@
+import type { BooksSearch } from "@/lib/books-nav";
+import type { ListNav } from "./books-parties";
 import { useState } from "react";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -23,6 +25,10 @@ export function BooksFinancePanel({
   view,
   record,
   onRecord,
+  nav,
+  setNav,
+  location,
+  onLocation,
 }: {
   section: "purchases" | "banking" | "reports";
   organisationId: string;
@@ -36,14 +42,17 @@ export function BooksFinancePanel({
   view: string;
   record: string;
   onRecord: (record: string) => void;
+  nav: ListNav;
+  setNav: (changes: Partial<ListNav>)=>void;
+  location: BooksSearch;
+  onLocation: (changes: Partial<BooksSearch>)=>void;
 }) {
-  const [offset, setOffset] = useState(0);
-  const [accountId, setAccountId] = useState(
-    base.accounts.find(
-      (a) => a.cash_equivalent || ["bank", "cash", "mobile_money"].includes(a.system_key ?? ""),
-    )?.id ?? "",
-  );
-  const [statementId, setStatementId] = useState("");
+  const offset = nav.page * 50;
+  const setOffset = (value:number)=>setNav({page: Math.floor(value/50)});
+  const accountId = base.accounts.find(a=>a.id===location.account)?.id ?? base.accounts.find(a=>a.cash_equivalent)?.id ?? "";
+  const setAccountId=(account:string)=>onLocation({account, statement:""});
+  const statementId=location.statement ?? "";
+  const setStatementId=(statement:string)=>onLocation({statement});
   const { data: finance } = useSuspenseQuery(
     financeOptions({
       organisationId,
@@ -112,6 +121,8 @@ export function BooksFinancePanel({
             view,
             record,
             onRecord,
+            nav,
+            setNav,
           }}
         />
       )}
@@ -139,6 +150,8 @@ export function BooksFinancePanel({
       {section === "reports" && (
         <FinancialReports
           {...{ organisationId, legalEntityId, currency, finance, base, from, to }}
+          reportPage={view}
+          onReport={(tab)=>onLocation({tab})}
         />
       )}
     </>

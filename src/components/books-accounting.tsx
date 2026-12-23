@@ -49,7 +49,7 @@ export function Ledger({ scope, currency, accounts, from, to, setFrom, setTo, na
             filename={`ledger-${from}-to-${to}.csv`}
             load={async () => {
               const all: Record<string, string | number>[] = [];
-              for (let page = 0; page < 400; page++) {
+              for (let page = 0; true; page++) {
                 const batch = await fetchAll({ data: { ...query, page, pageSize: 1000 } });
                 all.push(...batch.rows.map((row) => ({ Date: row.entry_date, Reference: row.reference, Type: sources[row.source_type] ?? row.source_type, "Account code": row.account_code, Account: row.account_name, Note: row.memo || row.description, Debit: row.debit, Credit: row.credit })));
                 if (all.length >= batch.total || !batch.rows.length) break;

@@ -284,6 +284,46 @@ export type Database = {
           },
         ]
       }
+      books_form_progress: {
+        Row: {
+          form_key: string
+          organisation_id: string
+          payload: NonNullable<Json>
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          form_key: string
+          organisation_id: string
+          payload: NonNullable<Json>
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          form_key?: string
+          organisation_id?: string
+          payload?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "books_form_progress_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "books_form_progress_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       books_items: {
         Row: {
           archived_at: string | null
@@ -2350,6 +2390,19 @@ export type Database = {
         }
         Returns: Json
       }
+      list_books_purchases: {
+        Args: {
+          p_entity: string
+          p_kind: string
+          p_limit: number
+          p_offset: number
+          p_org: string
+          p_search: string
+          p_sort: string
+          p_status: string
+        }
+        Returns: Json
+      }
       list_business_parties: {
         Args: {
           p_archived: boolean
@@ -2465,6 +2518,10 @@ export type Database = {
       }
       save_books_business: {
         Args: { p_entity: string; p_org: string; p_payload: Json }
+        Returns: undefined
+      }
+      save_books_form_progress: {
+        Args: { p_key: string; p_org: string; p_payload: Json }
         Returns: undefined
       }
       save_books_item: {

@@ -151,17 +151,20 @@ function BooksEntity({
   const today = useBooksToday();
   const fe = useFormErrors();
   const year = today.slice(0, 4);
-  const [from, setFrom] = useState(`${year}-01-01`);
-  const [to, setTo] = useState(`${year}-12-31`);
+  const defaultRange = financialYearRange(today, 1);
+  const validDate = (v: string | undefined) => Boolean(v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)));
+  const from = validDate(nav.from) ? nav.from! : defaultRange.from;
+  const to = validDate(nav.to) && nav.to! >= from ? nav.to! : defaultRange.to;
+  const setFrom = (from: string) => setNav({ from, page: "" });
+  const setTo = (to: string) => setNav({ to, page: "" });
   const { data } = useSuspenseQuery(booksOptions(organisationId, legalEntityId, from, to));
   const startMonth = data.settings?.financial_year_start_month ?? 1;
-  // Reports default to the entity's own financial year when it does not start in January.
   useEffect(() => {
-    if (startMonth === 1) return;
-    const range = financialYearRange(today, startMonth);
-    setFrom(range.from);
-    setTo(range.to);
-  }, [startMonth, today]);
+    if (startMonth !== 1 && !nav.from && !nav.to) {
+      const range = financialYearRange(today, startMonth);
+      setNav({ from:range.from, to:range.to }, true);
+    }
+  }, [startMonth, today, nav.from, nav.to]);
   const [setupMonth, setSetupMonth] = useState(1);
   const [yearConfirm, setYearConfirm] = useState(false);
   const [prefill, setPrefill] = useState<InvoicePrefill | undefined>();
@@ -293,6 +296,9 @@ function BooksEntity({
       setYearConfirm(false);
     }
   }
+  const { section, tab: sub } = resolveBooksNav(nav);
+  const scope = { organisationId, legalEntityId };
+  const items = useQuery({ ...itemsOptions(organisationId, legalEntityId), enabled: section === "sales" });
   if (!data.settings)
     return (
       <section className="books-setup">
@@ -348,9 +354,6 @@ function BooksEntity({
         )}
       </section>
     );
-  const { section, tab: sub } = resolveBooksNav(nav);
-  const scope = { organisationId, legalEntityId };
-  const items = useQuery({ ...itemsOptions(organisationId, legalEntityId), enabled: section === "sales" });
   const listNav: ListNav = {
     q: nav.q ?? "",
     sort: nav.sort ?? "",
@@ -607,6 +610,10 @@ function BooksEntity({
             view={sub}
             record={nav.record ?? ""}
             onRecord={(record) => setNav({ record })}
+            nav={listNav}
+            setNav={setListNav}
+            location={nav}
+            onLocation={setNav}
           />
         </CardTables>
       )}
@@ -668,9 +675,13 @@ function BooksEntity({
             to={to}
             setFrom={setFrom}
             setTo={setTo}
-            view=""
+            view={nav.tab ?? "income"}
             record=""
             onRecord={() => undefined}
+            nav={listNav}
+            setNav={setListNav}
+            location={nav}
+            onLocation={setNav}
           />
           <section className="report-section">
             <div className="section-title">

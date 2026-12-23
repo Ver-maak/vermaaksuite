@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { createClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import type { Database } from "@/integrations/supabase/types";
+import type { Database, Json } from "@/integrations/supabase/types";
 import { booksScopeSchema } from "./books";
 import {
   businessSchema,
@@ -56,7 +56,7 @@ export const listBooksItems = createServerFn({ method: "GET" })
   .inputValidator(booksScopeSchema)
   .handler(async ({ data, context }) => {
     const rows: z.infer<typeof itemRowSchema>[] = [];
-    for (let from = 0; from < 20_000; from += 1000) {
+    for (let from = 0; ; ) {
       const page = await context.supabase
         .from("books_items")
         .select("id, name, description, kind, unit_price, income_account_id, tax_rate_id, archived_at")
@@ -67,7 +67,8 @@ export const listBooksItems = createServerFn({ method: "GET" })
         .range(from, from + 999);
       if (page.error) throw new Error("Products and services could not be loaded.");
       rows.push(...z.array(itemRowSchema).parse(page.data));
-      if (page.data.length < 1000) break;
+      if (!page.data.length) break;
+      from += page.data.length;
     }
     return rows;
   });
@@ -210,3 +211,10 @@ export const listLedger = createServerFn({ method: "GET" })
     if (result.error) throw new Error("The ledger could not be loaded. Please try again.");
     return ledgerSchema.parse(result.data);
   });
+const purchasesQuerySchema = booksScopeSchema.extend({ kind: z.enum(["bills", "orders", "vouchers"]), search: z.string().max(80).default(""), status: z.string().max(20).default("all"), sort: z.string().max(20).default("date"), page: z.number().int().min(0).default(0), pageSize: z.number().int().min(1).max(1000).default(25) });
+export const listPurchases = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).inputValidator(purchasesQuerySchema).handler(async ({ data, context }) => {
+  const result = await context.supabase.rpc("list_books_purchases", { p_org: data.organisationId,p_entity: data.legalEntityId,p_kind: data.kind,p_search: data.search,p_status: data.status,p_sort: data.sort,p_limit: data.pageSize,p_offset: data.page * data.pageSize });
+  if(result.error) throw new Error("This list could not be loaded. Please try again.");
+  const parsed=z.object({ total:z.number(),rows:z.array(z.record(z.string(),z.unknown())) }).parse(result.data);
+  return { total:parsed.total,rows:parsed.rows as Record<string, Json>[] };
+});

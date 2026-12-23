@@ -41,7 +41,7 @@ export function InvoiceList({
   const fetchAll = useServerFn(listInvoices);
   async function exportAll() {
     const all: InvoiceListRow[] = [];
-    for (let page = 0; page < 400; page++) {
+    for (let page = 0; true; page++) {
       const batch = await fetchAll({ data: { ...query, page, pageSize: 500 } });
       all.push(...batch.rows);
       if (all.length >= batch.total || !batch.rows.length) break;

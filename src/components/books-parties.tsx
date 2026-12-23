@@ -366,7 +366,7 @@ export function PartyList({
   const rows: PartyRow[] = list.data?.rows ?? [];
   async function exportAll() {
     const all: PartyRow[] = [];
-    for (let page = 0; page < 200; page++) {
+    for (let page = 0; true; page++) {
       const batch = await fetchAll({ data: { ...query, page, pageSize: 500 } });
       all.push(...batch.rows);
       if (all.length >= batch.total || !batch.rows.length) break;

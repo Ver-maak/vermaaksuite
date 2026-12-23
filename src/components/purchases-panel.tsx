@@ -1,3 +1,8 @@
+import { useQuery } from "@tanstack/react-query";
+import { listPurchases } from "@/lib/books-daily.functions";
+import { financeWorkspaceSchema } from "@/lib/books-finance";
+import { ExportButton, Pager, SearchBox, SelectBox } from "./books-list";
+import type { ListNav } from "./books-parties";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -27,7 +32,7 @@ export function PurchasesPanel({
   legalEntityId,
   currency,
   base,
-  finance,
+  finance: initialFinance,
   execute,
   busy,
   offset,
@@ -36,6 +41,8 @@ export function PurchasesPanel({
   view: urlView,
   record,
   onRecord,
+  nav,
+  setNav,
 }: {
   organisationId: string;
   legalEntityId: string;
@@ -50,9 +57,17 @@ export function PurchasesPanel({
   view: string;
   record: string;
   onRecord: (record: string) => void;
+  nav: ListNav;
+  setNav: (changes: Partial<ListNav>) => void;
 }) {
   // The page (bills, orders, payments made) comes from the Books address.
   const view = ["bills", "orders", "vouchers"].includes(urlView) ? urlView : "bills";
+  const fetchList = useServerFn(listPurchases);
+  const kind = view === "orders" ? "orders" : view === "vouchers" ? "vouchers" : "bills";
+  const query = { organisationId, legalEntityId, kind, search:nav.q, status:nav.filter || "all", sort:nav.sort || "date", page:nav.page,pageSize:25 } as const;
+  const list=useQuery({queryKey:["organisation",organisationId,"books",legalEntityId,"purchases",query],queryFn:()=>fetchList({data:query})});
+  const field=kind === "vouchers" ? "payments" : kind;
+  const finance=financeWorkspaceSchema.parse({...initialFinance,[field]:list.data?.rows ?? [],billCount:list.data?.total ?? 0});
   const [editor, setEditor] = useState<{
     detail: BillDetail | null;
     orderPayload?: PurchasePayload;
@@ -125,6 +140,22 @@ export function PurchasesPanel({
           </div>
         )}
       </div>
+      <div className="list-toolbar">
+        <SearchBox label="Search purchases" value={nav.q} onChange={(q)=>setNav({q,page:0})}/>
+        <SelectBox label="Show" value={nav.filter || "all"} options={kind === "orders" ? [["all","All orders"],["draft","Draft"],["approved","Approved"],["billed","Billed"]] : kind === "bills" ? [["all","All bills"],["draft","Draft"],["unpaid","Unpaid"],["partly_paid","Partly paid"],["paid","Paid"]] : [["all","All payments"]]} onChange={(filter)=>setNav({filter:filter === "all" ? "" :filter,page:0})}/>
+        <SelectBox label="Sort by" value={nav.sort || "date"} options={[["date","Newest first"],["supplier","Supplier A–Z"],["total","Highest amount"]]} onChange={(sort)=>setNav({sort:sort === "date" ? "" :sort,page:0})}/>
+        <ExportButton filename={`${kind}.csv`} load={async()=>{
+          const all:Record<string,string|number>[]=[];
+          for(let page=0;;page++){
+            const batch=await fetchList({data:{...query,page,pageSize:500}});
+            all.push(...batch.rows.map(r=>({Reference:String(r["bill_number"] ?? r["order_number"] ?? r["voucher_number"] ?? ""),Supplier:String(r["supplier_name"] ?? ""),Date:String(r["issue_date"] ?? r["order_date"] ?? r["payment_date"] ?? ""),Amount:Number(r["total"] ?? r["amount"] ?? 0),Status:String(r["status"] ?? "paid")})));
+            if(all.length>=batch.total||!batch.rows.length)break;
+          }
+          return all;
+        }}/>
+      </div>
+      {list.isPending && <p role="status">Loading purchases…</p>}
+      {list.isError && <div><p role="alert">{list.error.message}</p><Button variant="outline" onClick={()=>list.refetch()}>Try again</Button></div>}
       {error && (
         <p className="form-error" role="alert">
           {error}
@@ -152,7 +183,7 @@ export function PurchasesPanel({
                       {b.bill_number}
                       <small className="table-secondary">{b.supplier_reference}</small>
                     </td>
-                    <td>{base.customers.find((p) => p.id === b.supplier_id)?.name}</td>
+                    <td>{String(list.data?.rows.find(row=>row["id"]===b.id)?.["supplier_name"] ?? base.customers.find((p) => p.id === b.supplier_id)?.name ?? "Supplier")}</td>
                     <td>{b.due_date}</td>
                     <td>
                       <span className="neutral-tag">
@@ -192,41 +223,12 @@ export function PurchasesPanel({
               </div>
             )}
           </div>
-          <div className="finance-toolbar mt-3">
-            <span className="text-sm text-muted-foreground">
-              {finance.billCount
-                ? `${offset + 1}–${Math.min(offset + 50, finance.billCount)} of ${finance.billCount}`
-                : "0 bills"}
-            </span>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="Previous bills page"
-                title="Previous page"
-                disabled={offset === 0}
-                onClick={() => setOffset(Math.max(0, offset - 50))}
-              >
-                <ChevronLeft />
-              </Button>
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="Next bills page"
-                title="Next page"
-                disabled={offset + 50 >= finance.billCount}
-                onClick={() => setOffset(offset + 50)}
-              >
-                <ChevronRight />
-              </Button>
-            </div>
-          </div>
         </>
       )}
       {view === "orders" && (
         <>
           <p className="text-xs text-muted-foreground mb-3">
-            Latest 100 purchase orders · commitments, not posted expenditure
+            Purchase orders are commitments, not costs until they become bills.
           </p>
           <div className="data-table-wrap">
             <table className="data-table">
@@ -294,7 +296,7 @@ export function PurchasesPanel({
       )}
       {view === "vouchers" && (
         <>
-          <p className="text-xs text-muted-foreground mb-3">Latest 100 payment vouchers</p>
+          <p className="text-xs text-muted-foreground mb-3">Payments made to suppliers</p>
           <div className="data-table-wrap">
             <table className="data-table">
               <thead>
@@ -329,6 +331,7 @@ export function PurchasesPanel({
           </div>
         </>
       )}
+      <Pager page={nav.page} pageSize={25} total={list.data?.total ?? 0} onPage={(page)=>setNav({page})}/>
       {editor && (
         <SupplierBillEditor
           {...editor}

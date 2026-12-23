@@ -37,6 +37,8 @@ export function FinancialReports({
   base,
   from,
   to,
+  reportPage,
+  onReport,
 }: {
   organisationId: string;
   legalEntityId: string;
@@ -45,8 +47,11 @@ export function FinancialReports({
   base: BooksData;
   from: string;
   to: string;
+  reportPage:string;
+  onReport:(tab:string)=>void;
 }) {
-  const [report, setReport] = useState("income");
+  const report = ["income","balance","cashflow","receivables","payables","statements"].includes(reportPage) ? reportPage : "income";
+  const setReport=onReport;
   const [statement, setStatement] = useState<{
     partyId: string;
     kind: "customer" | "supplier";

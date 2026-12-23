@@ -154,7 +154,7 @@ function InvoiceForm({
   const [newCustomer, setNewCustomer] = useState(false);
   const [preview, setPreview] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  // Unfinished progress is kept on this device until the draft is saved or discarded.
+  // Unfinished progress is saved privately in Lovable Cloud until the draft is saved or discarded.
   const snapshot = { customerId, issueDate, dueDate, reference, notes, taxMode, lines };
   const autosave = useAutosave(
     `vermaak-invoice:${organisationId}:${legalEntityId}:${invoiceId ?? "new"}`,
@@ -165,6 +165,7 @@ function InvoiceForm({
   useEffect(() => {
     const saved = autosave.restored;
     if (!saved) return;
+    setRestoredNotice(true);
     setCustomerId(saved.customerId);
     setIssueDate(saved.issueDate);
     setDueDate(saved.dueDate);
@@ -172,9 +173,7 @@ function InvoiceForm({
     setNotes(saved.notes);
     setTaxMode(saved.taxMode);
     if (Array.isArray(saved.lines) && saved.lines.length) setLines(saved.lines);
-    // Runs once when the form opens with saved progress.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [autosave.restored]);
   const unsaved = autosave.dirty || Boolean(prefill && !readOnly);
   const requestClose = () => (unsaved && !busy ? setLeaving(true) : onClose());
   const customers = data.customers.filter(

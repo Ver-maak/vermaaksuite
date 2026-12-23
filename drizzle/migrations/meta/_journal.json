@@ -141,6 +141,20 @@
       "when": 1797944336191,
       "tag": "0019_phase3_paged_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798013465466,
+      "tag": "0020_books_private_form_progress",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798013572064,
+      "tag": "0021_books_paged_purchase_lists",
+      "breakpoints": true
     }
   ]
 }

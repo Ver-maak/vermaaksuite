@@ -114,7 +114,7 @@ export function SupplierBillEditor({
   const posted = bill?.status === "posted";
   const [newSupplier, setNewSupplier] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  // Unfinished progress is kept on this device until the draft is saved or discarded.
+  // Unfinished progress is saved privately in Lovable Cloud until the draft is saved or discarded.
   const autosave = useAutosave(
     `vermaak-${isOrder ? "order" : "bill"}:${organisationId}:${legalEntityId}:${bill?.id ?? "new"}`,
     payload,
@@ -122,10 +122,8 @@ export function SupplierBillEditor({
   );
   const [restoredNotice, setRestoredNotice] = useState(Boolean(autosave.restored));
   useEffect(() => {
-    if (autosave.restored) setPayload(autosave.restored);
-    // Runs once when the form opens with saved progress.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (autosave.restored) { setPayload(autosave.restored); setRestoredNotice(true); }
+  }, [autosave.restored]);
   const requestClose = () => (autosave.dirty && !busy ? setLeaving(true) : onClose());
   const [payOpen, setPayOpen] = useState(false);
   const [payment, setPayment] = useState(() => ({
