@@ -23,6 +23,13 @@ describe("Operations area rules", () => {
     expect(staffAddSchema.safeParse({ email: "not-an-email", role: "support", reason: "New hire in support" }).success).toBe(false);
     expect(staffAddSchema.safeParse({ email: "Person@Example.com", role: "owner", reason: "New hire in support" }).success).toBe(false);
   });
+  it("approved Super Admin candidates may use non-Vermaak email domains", () => {
+    for (const email of ["Approved.Person@gmail.com", "Approved.Person@outlook.com", "Approved.Person@example.org"]) {
+      const result = staffAddSchema.safeParse({ email, role: "super_admin", reason: "Approved to manage staff" });
+      expect(result.success).toBe(true);
+      if (result.success) expect(result.data.email).toBe(email.toLowerCase());
+    }
+  });
   it("support access needs a real explanation and 1 to 72 hours", () => {
     expect(accessRequestSchema.safeParse({ id, reason: "look" }).success).toBe(false);
     expect(accessDecisionSchema.safeParse({ grantId: id, approve: true, hours: 0 }).success).toBe(false);

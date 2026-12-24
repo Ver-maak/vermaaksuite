@@ -1090,7 +1090,7 @@ function Staff(_: TabProps) {
   const roleOptions = staffRoles.map((role) => [role, `${staffRoleLabels[role]}: ${staffRoleNotes[role]}`] as const);
   return (
     <>
-      <Heading title="Staff" lead="Vermaak staff and their roles. Nobody can change their own staff access.">
+      <Heading title="Staff" lead="Approved staff can use any email domain, including Gmail and Outlook. Only a Super Admin can grant staff access; nobody can change their own access.">
         <Button onClick={() => setDialog({ kind: "add" })}><Plus />Add staff member</Button>
       </Heading>
       <DataList
@@ -1110,7 +1110,7 @@ function Staff(_: TabProps) {
       {dialog?.kind === "add" && (
         <ActionDialog
           title="Add a staff member"
-          description="The person must already have a verified Vermaak account. They set up two-step sign-in the first time they open this area."
+          description="Use their existing, verified account email from any domain; a Vermaak company email is not required. Choose Super Admin only for someone who should manage all staff. Two-step sign-in is still required."
           fields={[{ name: "email", label: "Their account email" }, { name: "role", label: "Role", type: "select", options: roleOptions }, { name: "reason", label: "Reason", type: "textarea" }]}
           initial={{ email: "", role: "read_only", reason: "" }}
           schema={staffAddSchema}

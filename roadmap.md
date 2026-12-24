@@ -1,5 +1,10 @@
 # Vermaak development roadmap
 
+## Netlify sign-in and additional admins
+- [x] Confirmed existing staff approval accepts verified accounts from any email domain; clarified the staff screen and added email-domain regression coverage.
+- [ ] Additional Super Admin assignments — waiting for the user's exact approved email addresses; no access granted to unspecified accounts.
+- [ ] Google/Microsoft sign-in on Netlify — no supported external-hosting broker configuration verified; waiting for the user's hosting choice. Existing email sign-in retained.
+
 - [x] Apply supplied Vermaak logo and matching favicon; verified desktop/mobile display and outlined next foundation steps.
 
 - [ ] Sprint 0.1: identity, profiles (confirmed), organisations, membership, switching, legal entities, branches, departments, tenant isolation and tests.
