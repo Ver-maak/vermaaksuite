@@ -56,6 +56,77 @@ export type Database = {
           },
         ]
       }
+      announcements: {
+        Row: {
+          audience: string
+          body: string
+          cancelled_at: string | null
+          created_at: string
+          created_by: string
+          ends_at: string
+          id: string
+          kind: string
+          organisation_ids: string[]
+          starts_at: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          audience?: string
+          body: string
+          cancelled_at?: string | null
+          created_at?: string
+          created_by: string
+          ends_at: string
+          id?: string
+          kind?: string
+          organisation_ids?: string[]
+          starts_at?: string
+          title: string
+        }
+        Update: {
+          audience?: string
+          body?: string
+          cancelled_at?: string | null
+          created_at?: string
+          created_by?: string
+          ends_at?: string
+          id?: string
+          kind?: string
+          organisation_ids?: string[]
+          starts_at?: string
+          title?: string
+        }
+        Relationships: []
+      }
+      app_catalogue: {
+        Row: {
+          app_key: string
+          built: boolean
+          flags: NonNullable<Json>
+          release_status: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          app_key: string
+          built?: boolean
+          flags?: NonNullable<Json>
+          release_status?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          app_key?: string
+          built?: boolean
+          flags?: NonNullable<Json>
+          release_status?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       app_requests: {
         Row: {
           app_key: string
@@ -1898,6 +1969,49 @@ export type Database = {
           },
         ]
       }
+      organisation_app_access: {
+        Row: {
+          access: string
+          app_key: string
+          changed_at: string
+          changed_by: string | null
+          organisation_id: string
+          reason: string
+        }
+        ComputedFields: never
+        Insert: {
+          access: string
+          app_key: string
+          changed_at?: string
+          changed_by?: string | null
+          organisation_id: string
+          reason?: string
+        }
+        Update: {
+          access?: string
+          app_key?: string
+          changed_at?: string
+          changed_by?: string | null
+          organisation_id?: string
+          reason?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organisation_app_access_app_key_fkey"
+            columns: ["app_key"]
+            isOneToOne: false
+            referencedRelation: "app_catalogue"
+            referencedColumns: ["app_key"]
+          },
+          {
+            foreignKeyName: "organisation_app_access_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       organisation_apps: {
         Row: {
           activated_at: string
@@ -2070,6 +2184,45 @@ export type Database = {
           },
         ]
       }
+      organisation_kyc_reviews: {
+        Row: {
+          created_at: string
+          decision: string
+          id: string
+          internal_notes: string
+          notes: string
+          organisation_id: string
+          reviewer_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          decision: string
+          id?: string
+          internal_notes?: string
+          notes?: string
+          organisation_id: string
+          reviewer_id: string
+        }
+        Update: {
+          created_at?: string
+          decision?: string
+          id?: string
+          internal_notes?: string
+          notes?: string
+          organisation_id?: string
+          reviewer_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organisation_kyc_reviews_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       organisation_memberships: {
         Row: {
           created_at: string
@@ -2106,6 +2259,51 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organisation_plans: {
+        Row: {
+          legal_entity_limit: number | null
+          member_limit: number | null
+          notes: string
+          organisation_id: string
+          plan: string
+          status: string
+          trial_ends_on: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          legal_entity_limit?: number | null
+          member_limit?: number | null
+          notes?: string
+          organisation_id: string
+          plan?: string
+          status?: string
+          trial_ends_on?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          legal_entity_limit?: number | null
+          member_limit?: number | null
+          notes?: string
+          organisation_id?: string
+          plan?: string
+          status?: string
+          trial_ends_on?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organisation_plans_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: true
+            referencedRelation: "organisations"
             referencedColumns: ["id"]
           },
         ]
@@ -2631,6 +2829,85 @@ export type Database = {
           },
         ]
       }
+      staff_audit_log: {
+        Row: {
+          action: string
+          actor_id: string
+          actor_role: string
+          after_value: Json | null
+          before_value: Json | null
+          created_at: string
+          id: string
+          organisation_id: string | null
+          reason: string
+          target_id: string
+          target_type: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id: string
+          actor_role: string
+          after_value?: Json | null
+          before_value?: Json | null
+          created_at?: string
+          id?: string
+          organisation_id?: string | null
+          reason?: string
+          target_id?: string
+          target_type: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          actor_role?: string
+          after_value?: Json | null
+          before_value?: Json | null
+          created_at?: string
+          id?: string
+          organisation_id?: string | null
+          reason?: string
+          target_id?: string
+          target_type?: string
+        }
+        Relationships: []
+      }
+      staff_members: {
+        Row: {
+          added_by: string | null
+          created_at: string
+          role: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          added_by?: string | null
+          created_at?: string
+          role: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          added_by?: string | null
+          created_at?: string
+          role?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_members_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       supplier_bill_lines: {
         Row: {
           account_id: string
@@ -2906,36 +3183,129 @@ export type Database = {
           },
         ]
       }
+      support_access_grants: {
+        Row: {
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          expires_at: string | null
+          id: string
+          organisation_id: string
+          reason: string
+          requested_by: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          expires_at?: string | null
+          id?: string
+          organisation_id: string
+          reason: string
+          requested_by: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          expires_at?: string | null
+          id?: string
+          organisation_id?: string
+          reason?: string
+          requested_by?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_access_grants_organisation_id_fkey"
+            columns: ["organisation_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      support_messages: {
+        Row: {
+          author_id: string
+          body: string
+          created_at: string
+          from_staff: boolean
+          id: string
+          internal: boolean
+          request_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id: string
+          body: string
+          created_at?: string
+          from_staff?: boolean
+          id?: string
+          internal?: boolean
+          request_id: string
+        }
+        Update: {
+          author_id?: string
+          body?: string
+          created_at?: string
+          from_staff?: boolean
+          id?: string
+          internal?: boolean
+          request_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_messages_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "support_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       support_requests: {
         Row: {
+          assignee_id: string | null
           category: string
           created_at: string
           id: string
           message: string
           organisation_id: string | null
+          priority: string
           status: string
           subject: string
+          updated_at: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
+          assignee_id?: string | null
           category: string
           created_at?: string
           id?: string
           message: string
           organisation_id?: string | null
+          priority?: string
           status?: string
           subject: string
+          updated_at?: string
           user_id: string
         }
         Update: {
+          assignee_id?: string | null
           category?: string
           created_at?: string
           id?: string
           message?: string
           organisation_id?: string | null
+          priority?: string
           status?: string
           subject?: string
+          updated_at?: string
           user_id?: string
         }
         Relationships: [
@@ -2950,6 +3320,70 @@ export type Database = {
             foreignKeyName: "support_requests_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      system_events: {
+        Row: {
+          created_at: string
+          detail: NonNullable<Json>
+          id: string
+          kind: string
+          message: string
+          organisation_id: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          detail?: NonNullable<Json>
+          id?: string
+          kind: string
+          message: string
+          organisation_id?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          detail?: NonNullable<Json>
+          id?: string
+          kind?: string
+          message?: string
+          organisation_id?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      user_access: {
+        Row: {
+          changed_at: string
+          changed_by: string | null
+          reason: string
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          changed_at?: string
+          changed_by?: string | null
+          reason?: string
+          status: string
+          user_id: string
+        }
+        Update: {
+          changed_at?: string
+          changed_by?: string | null
+          reason?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_access_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
@@ -3082,6 +3516,13 @@ export type Database = {
         Args: { p_app: string; p_org: string }
         Returns: undefined
       }
+      admin_action: {
+        Args: { p_action: string; p_payload: Json }
+        Returns: Json
+      }
+      admin_read: { Args: { p_payload: Json; p_view: string }; Returns: Json }
+      admin_view_books: { Args: { p_org: string }; Returns: Json }
+      app_available: { Args: { app: string; org: string }; Returns: boolean }
       app_is_open: { Args: { app: string; org: string }; Returns: boolean }
       app_is_released: { Args: { app: string }; Returns: boolean }
       app_label: { Args: { app: string }; Returns: string }
@@ -3365,6 +3806,10 @@ export type Database = {
         Args: { p_app: string; p_org: string }
         Returns: undefined
       }
+      decide_support_access: {
+        Args: { p_approve: boolean; p_grant: string; p_hours: number }
+        Returns: undefined
+      }
       ensure_books_financial_years: {
         Args: { p_entity: string; p_org: string }
         Returns: number
@@ -3406,6 +3851,10 @@ export type Database = {
         Args: { p_entity: string; p_invoice: string; p_org: string }
         Returns: Json
       }
+      get_my_support_requests: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_organisation_team: { Args: { p_org: string }; Returns: Json }
       get_party_profile: {
         Args: { p_entity: string; p_org: string; p_party: string }
@@ -3420,6 +3869,7 @@ export type Database = {
         Args: { p_bill: string; p_entity: string; p_org: string }
         Returns: Json
       }
+      get_workspace_notices: { Args: { p_org: string }; Returns: Json }
       has_organisation_permission: {
         Args: { org: string; permission: string }
         Returns: boolean
@@ -3508,6 +3958,15 @@ export type Database = {
         Args: { p_entity: string; p_invoice: string; p_org: string }
         Returns: undefined
       }
+      log_system_event: {
+        Args: {
+          p_detail: Json
+          p_kind: string
+          p_message: string
+          p_org: string
+        }
+        Returns: undefined
+      }
       mark_notifications_read: { Args: { p_ids: string[] }; Returns: undefined }
       match_bank_statement_line: {
         Args: {
@@ -3579,6 +4038,10 @@ export type Database = {
       }
       reorder_dashboard_apps: {
         Args: { p_apps: string[]; p_org: string }
+        Returns: undefined
+      }
+      reply_support_request: {
+        Args: { p_body: string; p_request: string }
         Returns: undefined
       }
       request_app: { Args: { p_app: string; p_org: string }; Returns: string }
@@ -3656,6 +4119,22 @@ export type Database = {
         Args: { p_org: string; p_query: string }
         Returns: Json
       }
+      staff_can: { Args: { p_permission: string }; Returns: boolean }
+      staff_log: {
+        Args: {
+          p_action: string
+          p_after: Json
+          p_before: Json
+          p_id: string
+          p_org: string
+          p_reason: string
+          p_type: string
+        }
+        Returns: undefined
+      }
+      staff_require: { Args: { p_permission: string }; Returns: undefined }
+      staff_role_permissions: { Args: { p_role: string }; Returns: string[] }
+      staff_status: { Args: Record<PropertyKey, never>; Returns: Json }
       unmatch_bank_statement_line: {
         Args: { p_entity: string; p_line: string; p_org: string }
         Returns: undefined
