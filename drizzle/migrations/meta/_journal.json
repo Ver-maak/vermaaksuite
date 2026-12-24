@@ -204,6 +204,13 @@
       "when": 1798075617459,
       "tag": "0028_tighten_table_privileges_phase4_phase5",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798076482512,
+      "tag": "0029_app_catalogue_no_direct_reads",
+      "breakpoints": true
     }
   ]
 }
