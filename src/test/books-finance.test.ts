@@ -20,4 +20,5 @@ describe("Books banking and statements", () => {
 });
 describe("Books ageing", () => {
   it("uses current, 1–30, 31–60, 61–90 and over 90 day buckets", () => { const rows = [0, 30, 31, 60, 61, 90, 91].map((days, index) => ({ id: String(index), reference: "Bill", partyId: account, partyName: "Supplier", dueDate: "2026-12-01", daysOverdue: days, outstanding: 100 })); expect(ageingBuckets(rows)).toEqual([100, 100, 200, 200, 100]); });
+  it("takes an unused credit off the not-overdue total", () => { const base = { partyId: account, partyName: "Customer", dueDate: "2026-12-01" }; expect(ageingBuckets([{ ...base, id: "1", reference: "INV-1", daysOverdue: 0, outstanding: 1000 }, { ...base, id: "2", reference: "CN-1", daysOverdue: 0, outstanding: -300 }])).toEqual([700, 0, 0, 0, 0]); });
 });

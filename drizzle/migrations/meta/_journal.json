@@ -211,6 +211,13 @@
       "when": 1798076482512,
       "tag": "0029_app_catalogue_no_direct_reads",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798076732172,
+      "tag": "0030_ageing_counts_unused_credits",
+      "breakpoints": true
     }
   ]
 }
