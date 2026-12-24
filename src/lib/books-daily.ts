@@ -6,10 +6,10 @@ import type { BooksSearch } from "./books-nav";
 /** Books navigation: seven sections, each with its own tabs, all kept in the URL. */
 export const booksSections = [
   { key: "overview", label: "Overview", tabs: [] },
-  { key: "sales", label: "Sales", tabs: [["invoices", "Invoices"], ["customers", "Customers"], ["items", "Products & services"]] },
-  { key: "purchases", label: "Purchases", tabs: [["bills", "Bills"], ["orders", "Purchase orders"], ["suppliers", "Suppliers"], ["vouchers", "Payments made"]] },
+  { key: "sales", label: "Sales", tabs: [["invoices", "Invoices"], ["quotes", "Quotations"], ["customers", "Customers"], ["items", "Products & services"], ["credits", "Credits & payments"], ["reminders", "Reminders"]] },
+  { key: "purchases", label: "Purchases", tabs: [["bills", "Bills"], ["orders", "Purchase orders"], ["expenses", "Expenses"], ["suppliers", "Suppliers"], ["vouchers", "Payments made"], ["credits", "Credits & payments"]] },
   { key: "banking", label: "Banking", tabs: [] },
-  { key: "accounting", label: "Accounting", tabs: [["accounts", "Chart of accounts"], ["ledger", "Ledger"], ["opening", "Opening balances"]] },
+  { key: "accounting", label: "Accounting", tabs: [["accounts", "Chart of accounts"], ["ledger", "Ledger"], ["journals", "Manual journals"], ["approvals", "Approvals"], ["periods", "Close months"], ["tax", "VAT & withholding"], ["budgets", "Budgets"], ["tags", "Branches & projects"], ["recurring", "Repeating"], ["opening", "Opening balances"]] },
   { key: "reports", label: "Reports", tabs: [] },
   { key: "settings", label: "Settings", tabs: [["business", "Business details"], ["documents", "Invoices & tax"], ["years", "Financial years"]] },
 ] as const;
@@ -249,13 +249,13 @@ export const partyImportSchema = z.object({ organisationId: z.string().uuid(), k
 export const itemImportSchema = booksScopeSchema.extend({ rows: z.array(z.object({ name: z.string().min(2).max(160), description: z.string().max(300), kind: z.string().max(20), unitPrice: z.number().nonnegative(), accountCode: z.string().max(20), taxCode: z.string().max(20) })).min(1).max(2000) });
 
 /** Guided setup: each step is done from real records, never from a tick box. */
-export function setupSteps(input: { businessName: string; hasLogo: boolean; yearCount: number; vatOn: boolean; moneyAccounts: number; openingPosted: boolean; customers: number; invoices: number }) {
+export function setupSteps(input: { businessName: string; hasLogo: boolean; yearCount: number; vatOn: boolean; moneyAccounts: number; openingPosted: boolean; openingSkipped?: boolean; customers: number; invoices: number }) {
   return [
     { key: "business", title: "Business details and logo", detail: "Shown on your invoices and receipts", done: Boolean(input.businessName) },
     { key: "year", title: "Financial year", detail: "Your accounting year and monthly periods", done: input.yearCount > 0 },
     { key: "vat", title: "VAT", detail: input.vatOn ? "VAT is switched on" : "VAT is off. Switch it on only if the business is VAT registered", done: true },
     { key: "money", title: "Bank and mobile money accounts", detail: "Where money comes in and goes out", done: input.moneyAccounts > 0 },
-    { key: "opening", title: "Opening balances", detail: "What you had when you started using Books", done: input.openingPosted },
+    { key: "opening", title: "Opening balances", detail: input.openingSkipped ? "You chose to start with no opening balances" : "What you had when you started using Books", done: input.openingPosted || Boolean(input.openingSkipped) },
     { key: "customer", title: "First customer", detail: "Someone you will invoice", done: input.customers > 0 },
     { key: "invoice", title: "First invoice", detail: "Create and finalise an invoice", done: input.invoices > 0 },
   ] as const;

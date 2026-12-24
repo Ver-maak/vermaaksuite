@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
@@ -57,6 +57,10 @@ import { itemsOptions } from "@/lib/books-daily.queries";
 import { saveBooksBusiness } from "@/lib/books-daily.functions";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { BooksFinancePanel } from "./books-finance-panel";
+import { CreditsPage } from "./books-credits";
+import { ApprovalsPage, ManualJournalsPage, PeriodsPage } from "./books-journals";
+import { BudgetsPage, ExpensesPage, JournalDetail, QuotationsPage, TagReportPage, RecurringPage, RemindersPage, TaxPage } from "./books-extras";
+import { useBooksAction } from "./books-kit";
 import { BooksZone, useBooksToday } from "./books-zone";
 import { PostingConfirm } from "./posting-confirm";
 import { useFormErrors } from "@/hooks/use-form-errors";
@@ -211,6 +215,20 @@ function BooksEntity({
     });
   const saveBusiness = useServerFn(saveBooksBusiness);
   const openInvoice = (id: string) => go("sales", "invoices", { record: id });
+  const runAdvanced = useBooksAction({ organisationId, legalEntityId });
+  const [entry, setEntry] = useState<{ journalId?: string; lineId?: string } | null>(null);
+  const ranRecurring = useRef("");
+  const canRunRecurring = Boolean(data.settings) && data.canManage;
+  useEffect(() => {
+    if (!canRunRecurring || ranRecurring.current === legalEntityId) return;
+    ranRecurring.current = legalEntityId;
+    runAdvanced("runRecurring", {})
+      .then((result) => {
+        const made = Number(result["created"] ?? 0);
+        if (made > 0) toast.info(`${made} repeating ${made === 1 ? "draft was" : "drafts were"} created. Review and finalise them.`);
+      })
+      .catch(() => undefined);
+  }, [canRunRecurring, legalEntityId]);
   function openDialog(value: typeof dialog) {
     setError("");
     fe.clear();
@@ -381,6 +399,7 @@ function BooksEntity({
     vatOn: data.settings.tax_registered,
     moneyAccounts: moneyAccounts.length,
     openingPosted: data.openingPosted,
+    openingSkipped: data.settings.opening_skipped,
     customers: data.customers.filter((party) => ["customer", "both"].includes(party.kind)).length,
     invoices: data.issuedInvoices,
   });
@@ -391,6 +410,16 @@ function BooksEntity({
     "sales/invoices": ["Invoices", "Bill your customers and record what they pay."],
     "sales/customers": ["Customers", "The people and businesses you invoice."],
     "sales/items": ["Products & services", "Save what you sell once and reuse it on invoices."],
+    "sales/quotes": ["Quotations", "Send a price first, then turn it into an invoice."],
+    "sales/credits": ["Credits & payments", "Credit notes, advances, refunds and payments received."],
+    "sales/reminders": ["Payment reminders", "Overdue invoices and the reminders you have sent."],
+    "accounting/journals": ["Manual journals", "Adjustments entered directly by an accountant."],
+    "accounting/approvals": ["Approvals", "Limits above which bills, payments and journals need approval."],
+    "accounting/periods": ["Close months", "Stop new entries being dated in a finished month."],
+    "accounting/tax": ["VAT & withholding tax", "A summary for your tax return, from finalised entries."],
+    "accounting/budgets": ["Budgets", "Plan income and costs for the year and compare with what happened."],
+    "accounting/tags": ["Branches & projects", "Income and costs for the entries you have tagged."],
+    "accounting/recurring": ["Repeating invoices & bills", "Drafts created for you on a schedule."],
     purchases: ["Purchases", "Supplier bills, orders and the payments you make."],
     banking: ["Banking", "Bank, cash and mobile money accounts, transfers and statement checks."],
     "accounting/accounts": ["Chart of accounts", "The categories your money is sorted into."],
@@ -594,7 +623,50 @@ function BooksEntity({
           context={importContext}
         />
       )}
-      {((section === "purchases" && sub !== "suppliers") || section === "banking") && (
+      {section === "sales" && sub === "quotes" && (
+        <QuotationsPage scope={scope} currency={currency} accounts={data.accounts} parties={data.customers} taxes={data.taxes} vatOn={data.settings.tax_registered} business={{ name: data.settings.business_name, address: data.settings.business_address, phone: data.settings.business_phone, email: data.settings.business_email, tin: data.settings.business_tin, vatNumber: data.settings.tax_registered ? data.settings.tax_registration_number : "", paymentInstructions: data.settings.payment_instructions, logo: data.settings.logo_data }} canManage={data.canManage} today={today} onOpenInvoice={openInvoice} />
+      )}
+      {(section === "sales" || section === "purchases") && sub === "credits" && (
+        <CreditsPage key={section} scope={scope} side={section === "sales" ? "customer" : "supplier"} currency={currency} accounts={data.accounts} parties={data.customers} taxes={data.taxes} vatOn={data.settings.tax_registered} canPost={data.canPost} today={today} />
+      )}
+      {section === "sales" && sub === "reminders" && <RemindersPage scope={scope} businessName={data.settings.business_name} canManage={data.canManage} onOpenInvoice={openInvoice} />}
+      {section === "purchases" && sub === "expenses" && <ExpensesPage scope={scope} currency={currency} accounts={data.accounts} parties={data.customers} canManage={data.canManage} canPost={data.canPost} today={today} />}
+      {section === "accounting" && sub === "journals" && <ManualJournalsPage scope={scope} currency={currency} accounts={data.accounts} canManage={data.canManage} canPost={data.canPost} today={today} />}
+      {section === "accounting" && sub === "approvals" && <ApprovalsPage scope={scope} currency={currency} canManage={data.canManage} />}
+      {section === "accounting" && sub === "periods" && <PeriodsPage scope={scope} today={today} />}
+      {section === "accounting" && sub === "tax" && (
+        <>
+          <div className="report-filters">
+            <label>
+              From
+              <Input aria-label="Tax from date" type="date" value={from} max={to} onChange={(event) => event.target.value && setFrom(event.target.value)} />
+            </label>
+            <label>
+              To
+              <Input aria-label="Tax to date" type="date" value={to} min={from} onChange={(event) => event.target.value && setTo(event.target.value)} />
+            </label>
+          </div>
+          <TaxPage scope={scope} currency={currency} from={from} to={to} canPost={data.canPost} today={today} />
+        </>
+      )}
+      {section === "accounting" && sub === "budgets" && <BudgetsPage scope={scope} currency={currency} years={data.years} canManage={data.canManage} />}
+      {section === "accounting" && sub === "tags" && <TagReportPage scope={scope} currency={currency} from={from} to={to} />}
+      {section === "accounting" && sub === "recurring" && <RecurringPage scope={scope} currency={currency} canManage={data.canManage} today={today} />}
+      {entry && (
+        <JournalDetail
+          scope={scope}
+          currency={currency}
+          lookup={entry}
+          canManage={data.canManage}
+          onClose={() => setEntry(null)}
+          onOpenSource={(type, id) => {
+            setEntry(null);
+            if (type === "supplier_bill") go("purchases", "bills", { record: id });
+            else openInvoice(id);
+          }}
+        />
+      )}
+      {((section === "purchases" && !["suppliers", "expenses", "credits"].includes(sub)) || section === "banking") && (
         <CardTables>
           <BooksFinancePanel
             key={section}
@@ -648,10 +720,30 @@ function BooksEntity({
         </CardTables>
       )}
       {section === "accounting" && sub === "ledger" && (
-        <Ledger scope={scope} currency={currency} accounts={data.accounts} from={from} to={to} setFrom={setFrom} setTo={setTo} nav={listNav} setNav={setListNav} />
+        <Ledger scope={scope} currency={currency} accounts={data.accounts} from={from} to={to} setFrom={setFrom} setTo={setTo} nav={listNav} setNav={setListNav} onOpen={(lineId) => setEntry({ lineId })} />
       )}
       {section === "accounting" && sub === "opening" && (
+        <>
+          {!data.openingPosted && data.canManage && (
+            <div className="opening-choice">
+              <p>{data.settings.opening_skipped ? "You chose to start with no opening balances. You can still enter them below if that changes." : "Is this a brand-new business with nothing to bring in? You can skip this step."}</p>
+              <Button
+                variant="outline"
+                onClick={async () => {
+                  try {
+                    await runAdvanced("skipOpening", { skip: !data.settings?.opening_skipped });
+                    toast.success(data.settings?.opening_skipped ? "Opening balances step is open again" : "Marked as starting with no opening balances");
+                  } catch (cause) {
+                    toast.error(cause instanceof Error ? cause.message : "This could not be saved");
+                  }
+                }}
+              >
+                {data.settings.opening_skipped ? "I do have opening balances" : "Start with no opening balances"}
+              </Button>
+            </div>
+          )}
         <OpeningBalances scope={scope} currency={currency} context={importContext} posted={data.openingPosted} canPost={data.canPost} onDone={refresh} />
+        </>
       )}
       {section === "reports" && (
         <CardTables>

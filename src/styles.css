@@ -680,3 +680,36 @@ a.checklist-row { color:var(--foreground); }
   .receipt-list li,.share-links li { flex-direction:column; align-items:flex-start; }
 }
 @media(max-width:700px) { .workspace-footer,.workspace-footer span { font-size:12px; }.workspace-footer { flex-direction:column; gap:6px; }.books-context { flex-wrap:wrap; }.books-context .neutral-tag { max-width:100%; overflow:hidden; text-overflow:ellipsis; }.invoice-lines-heading { flex-wrap:wrap; gap:10px; }.invoice-lines-heading label { min-width:0; max-width:100%; }.invoice-lines-heading select { max-width:100%; min-width:0; } }
+/* Phase 4: shared pieces for the newer Books pages */
+.books-form-grid .kit-wide { grid-column:1 / -1; }
+.field-hint { color:var(--muted-foreground); font-size:12px; font-weight:400; }
+.row-actions { display:flex; flex-wrap:wrap; gap:6px; align-items:center; justify-content:flex-end; }
+.neutral-tag.tone-good { background:color-mix(in oklab,var(--primary) 12%,var(--card)); border-color:color-mix(in oklab,var(--primary) 30%,var(--border)); color:var(--foreground); }
+.neutral-tag.tone-warn { background:color-mix(in oklab,var(--accent) 22%,var(--card)); border-color:color-mix(in oklab,var(--accent) 45%,var(--border)); color:var(--foreground); }
+.allocation-list { list-style:none; display:flex; flex-direction:column; gap:8px; padding:0; margin:0; }
+.allocation-list li { display:grid; grid-template-columns:minmax(0,1fr) 150px; gap:12px; align-items:center; padding:10px 12px; border:1px solid var(--border); border-radius:6px; background:var(--card); }
+.allocation-list li span { display:flex; flex-direction:column; gap:3px; min-width:0; font-size:14px; }
+.allocation-list small { color:var(--muted-foreground); font-size:12px; }
+.allocation-total { font-size:14px; text-align:right; }
+.journal-lines { list-style:none; display:flex; flex-direction:column; gap:10px; padding:0; margin:0; }
+.journal-lines li { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.5fr) 44px; gap:10px; align-items:end; padding:12px; border:1px solid var(--border); border-radius:6px; background:var(--card); }
+.journal-lines.quote-lines li { grid-template-columns:minmax(0,2fr) minmax(0,.7fr) minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr) 44px; }
+.journal-lines label { min-width:0; }
+.journal-lines select,.books-form-grid select,.platform-form textarea { min-height:44px; width:100%; min-width:0; border:1px solid var(--input); border-radius:6px; background:var(--background); padding:8px 10px; font-size:14px; color:var(--foreground); }
+.journal-foot { display:flex; flex-wrap:wrap; gap:14px; align-items:center; justify-content:space-between; font-size:14px; }
+.attachments { display:flex; flex-direction:column; gap:12px; }
+.attachments ul { list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:4px; }
+.attachments li { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:8px; align-items:center; }
+.attachments li button:first-child { justify-content:flex-start; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.attachments small { color:var(--muted-foreground); font-size:12px; }
+.opening-choice { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; padding:14px 16px; border:1px solid var(--border); border-radius:6px; background:var(--card); margin-bottom:18px; font-size:14px; }
+.budget-input { max-width:180px; }
+.approval-rules { margin-bottom:8px; }
+.list-toolbar>.section-note { flex:1 1 280px; margin:0; }
+@media(max-width:700px) {
+  .journal-lines li,.journal-lines.quote-lines li { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  .journal-lines li>label:first-child { grid-column:1 / -1; }
+  .allocation-list li { grid-template-columns:minmax(0,1fr); }
+  .row-actions { justify-content:flex-start; }
+  .budget-input { max-width:none; }
+}

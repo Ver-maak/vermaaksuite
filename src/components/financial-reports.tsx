@@ -1,5 +1,10 @@
 import { useState } from "react";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { readFinancialReports } from "@/lib/books-advanced.functions";
+import { num, previousPeriod, rowsOf, type Row } from "@/lib/books-advanced";
+import { deliverFile } from "./books-list";
 import Decimal from "decimal.js";
 import { FileChartColumn, Eye, Download } from "lucide-react";
 import { Button } from "./ui/button";
@@ -39,6 +44,7 @@ export function FinancialReports({
   to,
   reportPage,
   onReport,
+  onDrill,
 }: {
   organisationId: string;
   legalEntityId: string;
@@ -49,7 +55,28 @@ export function FinancialReports({
   to: string;
   reportPage:string;
   onReport:(tab:string)=>void;
+  onDrill?: (accountId: string, sinceStart: boolean) => void;
 }) {
+  const [compare, setCompare] = useState(false);
+  const previous = previousPeriod(from, to);
+  const readReports = useServerFn(readFinancialReports);
+  const earlier = useQuery({
+    queryKey: ["organisation", organisationId, "books", legalEntityId, "reports-compare", previous.from, previous.to],
+    queryFn: () => readReports({ data: { organisationId, legalEntityId, from: previous.from, to: previous.to } }),
+    enabled: compare,
+    staleTime: 30_000,
+  });
+  const before = (group: "income" | "balanceSheet", id: string) => num(rowsOf((earlier.data?.[group] ?? {}) as Row).find((row) => row["id"] === id), "amount");
+  const beforeTotal = (group: "income" | "balanceSheet", key: string) => num((earlier.data?.[group] ?? {}) as Row, key);
+  const comparing = compare && Boolean(earlier.data);
+  const accountCell = (id: string, label: string, sinceStart: boolean) =>
+    onDrill ? (
+      <Button variant="link" title="See the entries behind this figure" onClick={() => onDrill(id, sinceStart)}>
+        {label}
+      </Button>
+    ) : (
+      label
+    );
   const report = ["income","balance","cashflow","receivables","payables","statements"].includes(reportPage) ? reportPage : "income";
   const setReport=onReport;
   const [statement, setStatement] = useState<{
@@ -71,7 +98,7 @@ export function FinancialReports({
   const title = options.find((o) => o.id === report)?.label ?? "Financial report";
   const statementParties = base.customers.filter((p) => p.kind === partyKind || p.kind === "both");
   const ageRows = report === "receivables" ? reports.receivableAgeing : reports.payableAgeing;
-  function exportReport() {
+  function reportRows() {
     let rows: (string | number)[][] = [
       ["Vermaak Books", title],
       ["Currency", currency],
@@ -108,7 +135,34 @@ export function FinancialReports({
         ["Party", "Reference", "Due date", "Days overdue", "Outstanding"],
         ...ageRows.map((r) => [r.partyName, r.reference, r.dueDate, r.daysOverdue, r.outstanding]),
       );
-    downloadCsv(`vermaak-${report}-${to}`, rows);
+    return rows;
+  }
+  const fileName = `vermaak-${report}-${to}`;
+  function exportReport() {
+    downloadCsv(fileName, reportRows());
+  }
+  async function exportXlsx() {
+    try {
+      const { default: writeExcelFile } = await import("write-excel-file/browser");
+      const blob = await writeExcelFile(reportRows().map((row) => row.map((value) => ({ value })))).toBlob();
+      await deliverFile(blob, `${fileName}.xlsx`);
+    } catch {
+      toast.error("The spreadsheet could not be created");
+    }
+  }
+  async function exportPdf() {
+    try {
+      const [{ jsPDF }, { default: autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
+      const rows = reportRows();
+      const pdf = new jsPDF({ unit: "mm", format: "a4" });
+      pdf.setFont("helvetica", "bold").setFontSize(14).text(`${base.settings?.business_name || "Vermaak Books"}`, 14, 16);
+      pdf.setFont("helvetica", "normal").setFontSize(11).text(`${title} · ${from} to ${to} · ${currency}`, 14, 23);
+      autoTable(pdf, { startY: 29, body: rows.slice(3).map((row) => row.map((value) => (typeof value === "number" ? formatMoney(value, currency) : String(value)))), styles: { fontSize: 9, cellPadding: 2 }, margin: { left: 14, right: 14 } });
+      pdf.setFontSize(8).setTextColor(110).text("From finalised entries only.", 14, 288);
+      await deliverFile(pdf.output("blob"), `${fileName}.pdf`);
+    } catch {
+      toast.error("The PDF could not be created");
+    }
   }
   return (
     <section className="report-section">
@@ -129,6 +183,24 @@ export function FinancialReports({
             <Download />
             Export CSV
           </Button>
+        )}
+        {report !== "statements" && (
+          <>
+            <Button variant="outline" onClick={() => void exportXlsx()}>
+              <Download />
+              Excel
+            </Button>
+            <Button variant="outline" onClick={() => void exportPdf()}>
+              <Download />
+              PDF
+            </Button>
+          </>
+        )}
+        {(report === "income" || report === "balance") && (
+          <label className="settings-checkbox">
+            <input type="checkbox" checked={compare} onChange={(event) => setCompare(event.target.checked)} />
+            <span>Compare with {report === "income" ? `${previous.from} to ${previous.to}` : `balance on ${previous.to}`}</span>
+          </label>
         )}
       </div>
       <div className="section-title my-5">
@@ -160,16 +232,18 @@ export function FinancialReports({
                   <th>Classification</th>
                   <th>Account</th>
                   <th>Amount</th>
+                  {comparing && <th>Previous period</th>}
+                  {comparing && <th>Change</th>}
                 </tr>
               </thead>
               <tbody>
                 {reports.income.rows.map((r) => (
                   <tr key={r.id}>
                     <td>{accountTypeLabels[r.type as keyof typeof accountTypeLabels] ?? r.type}</td>
-                    <td>
-                      {r.code} · {r.name}
-                    </td>
+                    <td>{accountCell(r.id, `${r.code} · ${r.name}`, false)}</td>
                     <td>{formatMoney(r.amount, currency)}</td>
+                    {comparing && <td>{formatMoney(before("income", r.id), currency)}</td>}
+                    {comparing && <td>{formatMoney(r.amount - before("income", r.id), currency)}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -177,6 +251,8 @@ export function FinancialReports({
                 <tr>
                   <td colSpan={2}>Net profit / loss</td>
                   <td>{formatMoney(reports.income.netProfit, currency)}</td>
+                  {comparing && <td>{formatMoney(beforeTotal("income", "netProfit"), currency)}</td>}
+                  {comparing && <td>{formatMoney(reports.income.netProfit - beforeTotal("income", "netProfit"), currency)}</td>}
                 </tr>
               </tfoot>
             </table>
@@ -210,9 +286,7 @@ export function FinancialReports({
                 {reports.balanceSheet.rows.map((r) => (
                   <tr key={r.id}>
                     <td>{accountTypeLabels[r.type as keyof typeof accountTypeLabels] ?? r.type}</td>
-                    <td>
-                      {r.code} · {r.name}
-                    </td>
+                    <td>{accountCell(r.id, `${r.code} · ${r.name}`, true)}{comparing && <small className="table-secondary">On {previous.to}: {formatMoney(before("balanceSheet", r.id), currency)}</small>}</td>
                     <td>{formatMoney(r.amount, currency)}</td>
                   </tr>
                 ))}

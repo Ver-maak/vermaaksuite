@@ -43,17 +43,18 @@ async function start(document: InvoiceDocument, title: string, number: string) {
 }
 
 /** Builds the invoice as an A4 PDF from its data, so it looks the same on every device. */
-export async function invoicePdf(document: InvoiceDocument) {
+export async function invoicePdf(document: InvoiceDocument, kind: "invoice" | "quotation" = "invoice") {
+  const quote = kind === "quotation";
   const { invoice, business } = document;
-  const { pdf, autoTable, y, metaY } = await start(document, "INVOICE", invoice.number);
+  const { pdf, autoTable, y, metaY } = await start(document, quote ? "QUOTATION" : "INVOICE", invoice.number);
   const money = (value: number) => formatMoney(value, invoice.currency);
-  const meta: [string, string][] = [["Invoice date", invoice.issueDate], ["Due date", invoice.dueDate], ...(invoice.reference ? ([["Reference", invoice.reference]] as [string, string][]) : [])];
+  const meta: [string, string][] = [[quote ? "Quotation date" : "Invoice date", invoice.issueDate], [quote ? "Valid until" : "Due date", invoice.dueDate], ...(invoice.reference ? ([["Reference", invoice.reference]] as [string, string][]) : [])];
   pdf.setFontSize(9);
   meta.forEach(([label, value], index) => {
     pdf.setTextColor(90).text(label, 150, metaY + index * 5);
     pdf.setTextColor(20).text(value, 196, metaY + index * 5, { align: "right" });
   });
-  const stamp = stateLabel(document);
+  const stamp = quote ? "" : stateLabel(document);
   if (stamp) pdf.setFont("helvetica", "bold").setFontSize(12).setTextColor(stamp === "PAID" ? 20 : 170, stamp === "PAID" ? 120 : 40, 60).text(stamp, 196, metaY + meta.length * 5 + 3, { align: "right" });
   const hasTax = invoice.tax > 0 || document.lines.some((line) => line.taxLabel);
   const hasDiscount = document.lines.some((line) => line.discountRate > 0);

@@ -16,7 +16,7 @@ type Scope = { organisationId: string; legalEntityId: string };
 const sources: Record<string, string> = { invoice: "Invoice", receipt: "Payment received", invoice_reversal: "Invoice cancelled", supplier_bill: "Supplier bill", supplier_payment: "Payment made", bank_transfer: "Transfer", bank_charge: "Bank charge", opening_balance: "Opening balance" };
 
 /** Every finalised entry in the chosen dates, paged, searchable and exportable. */
-export function Ledger({ scope, currency, accounts, from, to, setFrom, setTo, nav, setNav }: { scope: Scope; currency: string; accounts: { id: string; code: string; name: string }[]; from: string; to: string; setFrom: (value: string) => void; setTo: (value: string) => void; nav: ListNav; setNav: (changes: Partial<ListNav>) => void }) {
+export function Ledger({ scope, currency, accounts, from, to, setFrom, setTo, nav, setNav, onOpen }: { scope: Scope; currency: string; accounts: { id: string; code: string; name: string }[]; from: string; to: string; setFrom: (value: string) => void; setTo: (value: string) => void; nav: ListNav; setNav: (changes: Partial<ListNav>) => void; onOpen?: (lineId: string) => void }) {
   const accountId = accounts.some((account) => account.id === nav.filter) ? nav.filter : "";
   const query = { ...scope, from, to, search: nav.q, page: nav.page, pageSize: 50, ...(accountId ? { accountId } : {}) };
   const list = useQuery({ ...ledgerOptions(query), placeholderData: keepPreviousData });
@@ -91,7 +91,7 @@ export function Ledger({ scope, currency, accounts, from, to, setFrom, setTo, na
               <tbody>
                 {list.data.rows.map((row) => (
                   <tr key={row.id}>
-                    <td>{row.entry_date}</td>
+                    <td>{onOpen ? <Button variant="link" aria-label={`Open entry ${row.reference}`} onClick={() => onOpen(row.id)}>{row.entry_date}</Button> : row.entry_date}</td>
                     <td>{sources[row.source_type] ?? row.source_type}</td>
                     <td>
                       {row.account_code} · {row.account_name}

@@ -162,6 +162,27 @@
       "when": 1798072767521,
       "tag": "0022_books_import_skip_existing_party_names",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798074083685,
+      "tag": "0023_phase4_settlements_credits_payments",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798074096071,
+      "tag": "0024_phase4_journals_approvals_expenses_tax",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798074118096,
+      "tag": "0025_phase4_readers_grants_files",
+      "breakpoints": true
     }
   ]
 }

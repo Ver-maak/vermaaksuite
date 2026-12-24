@@ -25,6 +25,7 @@ import { invoiceDetailOptions } from "@/lib/books-daily.queries";
 import type { InvoiceDetail, InvoiceDocument, ItemRow } from "@/lib/books-daily";
 import { useAutosave } from "@/hooks/use-autosave";
 import { InvoiceOutput, InvoicePaper, ReceiptList, SharePanel } from "./invoice-document";
+import { AttachmentsButton } from "./books-extras";
 import { PartyForm } from "./books-parties";
 import { Term } from "./books-list";
 import {
@@ -567,6 +568,7 @@ function InvoiceForm({
               </div>
             )}
             {detail && <ReceiptList detail={detail} />}
+            {detail && <div className="row-actions"><AttachmentsButton scope={{ organisationId, legalEntityId }} recordType="invoice" recordId={existing.id} canManage={data.canManage} label="Attached files" /></div>}
             {detail && existing.status === "issued" && (
               <SharePanel
                 organisationId={organisationId}

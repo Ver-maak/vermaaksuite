@@ -28,6 +28,7 @@ import {
   type StatementRow,
 } from "@/lib/books-finance";
 import type { BooksData, FinanceExecute } from "./supplier-bill-editor";
+import { CreateFromLine, SuggestMatches } from "./books-bank-help";
 export function BankingPanel({
   organisationId,
   legalEntityId,
@@ -450,6 +451,11 @@ export function BankingPanel({
                 </span>
               </div>
             )}
+            {selected.status === "open" && base.canPost && unmatchedCount > 0 && (
+              <div className="list-actions">
+                <SuggestMatches scope={{ organisationId, legalEntityId }} statementId={selected.id} disabled={busy} onSuggest={(found) => setChoices((current) => ({ ...current, ...found }))} />
+              </div>
+            )}
             <div className="data-table-wrap">
               <table className="data-table">
                 <thead>
@@ -555,6 +561,9 @@ export function BankingPanel({
                                 Match
                               </Button>
                             ))}
+                          {selected.status === "open" && base.canPost && !line.journal_line_id && (
+                            <CreateFromLine scope={{ organisationId, legalEntityId }} line={line} accounts={base.accounts} currency={currency} disabled={busy} />
+                          )}
                         </td>
                       </tr>
                     );

@@ -152,6 +152,7 @@ export function BooksFinancePanel({
           {...{ organisationId, legalEntityId, currency, finance, base, from, to }}
           reportPage={view}
           onReport={(tab)=>onLocation({tab})}
+          onDrill={(accountId, sinceStart) => onLocation({ section: "accounting", tab: "ledger", filter: accountId, q: "", page: "", record: "", ...(sinceStart ? { from: "2000-01-01" } : {}) })}
         />
       )}
     </>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { AttachmentsButton } from "./books-extras";
 import { Plus, Trash2, Send, CreditCard, Save } from "lucide-react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -260,6 +261,7 @@ export function SupplierBillEditor({
         </DialogDescription>
         {posted ? (
           <>
+            <div className="row-actions"><AttachmentsButton scope={{ organisationId, legalEntityId }} recordType="bill" recordId={bill.id} canManage={data.canManage} label="Attached files" /></div>
             <dl className="settings-list">
               <div>
                 <dt>Supplier</dt>

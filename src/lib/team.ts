@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const permissionKeys = ['organisation.edit', 'structure.manage', 'team.invite', 'team.manage', 'apps.manage', 'books.view', 'books.manage', 'books.post'] as const
+export const permissionKeys = ['organisation.edit', 'structure.manage', 'team.invite', 'team.manage', 'apps.manage', 'books.view', 'books.manage', 'books.post', 'books.approve', 'books.close'] as const
 export const permissionLabels: Record<(typeof permissionKeys)[number], string> = {
   'organisation.edit': 'Edit organisation & KYC',
   'structure.manage': 'Manage entities, branches & departments',
@@ -10,6 +10,8 @@ export const permissionLabels: Record<(typeof permissionKeys)[number], string> =
   'books.view': 'View Books & financial reports',
   'books.manage': 'Manage Books drafts, customers & settings',
   'books.post': 'Post invoices, receipts & reversals',
+  'books.approve': 'Approve Books entries & set approval limits',
+  'books.close': 'Close & reopen accounting months',
 }
 export const roleSchema = z.object({ organisationId: z.string().uuid(), id: z.string().uuid().optional(), name: z.string().trim().min(2).max(80), permissions: z.array(z.enum(permissionKeys)) })
 export const invitationSchema = z.object({ organisationId: z.string().uuid(), email: z.string().trim().toLowerCase().email().max(254), roleId: z.string().uuid() })
