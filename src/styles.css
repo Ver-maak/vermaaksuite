@@ -713,3 +713,39 @@ a.checklist-row { color:var(--foreground); }
   .row-actions { justify-content:flex-start; }
   .budget-input { max-width:none; }
 }
+/* Phase 5: notices shown to members, and the operations area */
+.workspace-notices { display:flex; flex-direction:column; gap:8px; margin-bottom:16px; }
+.workspace-notices:empty { display:none; }
+.notice { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px 14px; border:1px solid var(--border); border-left:4px solid var(--primary); border-radius:6px; background:var(--card); font-size:14px; line-height:1.5; }
+.notice>svg { width:18px; height:18px; flex:none; color:var(--primary); }
+.notice>span { flex:1 1 240px; min-width:0; }
+.notice-warn { border-left-color:var(--accent); background:color-mix(in oklab,var(--accent) 10%,var(--card)); }
+.notice-staff { border-left-color:var(--foreground); }
+.notice-hours select { min-height:36px; border:1px solid var(--input); border-radius:6px; background:var(--background); padding:4px 8px; font-size:14px; }
+.thread,.request-list { list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:10px; }
+.thread li { padding:10px 12px; border:1px solid var(--border); border-radius:6px; background:var(--card); font-size:14px; }
+.thread li.from-staff { border-left:4px solid var(--primary); }
+.thread li.internal { border-left:4px solid var(--accent); background:color-mix(in oklab,var(--accent) 10%,var(--card)); }
+.thread small { color:var(--muted-foreground); font-size:12px; }
+.thread p { white-space:pre-wrap; overflow-wrap:anywhere; margin-top:4px; }
+.request-list button { width:100%; height:auto; justify-content:flex-start; text-align:left; padding:10px 12px; white-space:normal; }
+.request-list span { display:flex; flex-direction:column; gap:3px; min-width:0; }
+.request-list small { color:var(--muted-foreground); font-size:12px; font-weight:400; }
+.admin { min-height:100vh; background:var(--background); color:var(--foreground); }
+.admin-header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; padding:14px 24px; border-bottom:1px solid var(--border); background:var(--card); }
+.admin-header h1 { font-size:17px; font-weight:600; }
+.admin-header p { font-size:12px; color:var(--muted-foreground); }
+.admin-tabs { display:flex; gap:4px; padding:8px 20px; border-bottom:1px solid var(--border); overflow-x:auto; background:var(--card); }
+.admin-tabs button { min-height:44px; white-space:nowrap; }
+.admin-tabs button.active { background:var(--muted); font-weight:600; }
+.admin-body { padding:24px; max-width:1280px; margin:0 auto; }
+.admin-body h2 { font-size:18px; font-weight:600; }
+.admin-detail { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin:16px 0; }
+.admin-detail div { padding:12px; border:1px solid var(--border); border-radius:6px; background:var(--card); min-width:0; }
+.admin-detail dt { font-size:12px; color:var(--muted-foreground); }
+.admin-detail dd { font-size:14px; font-weight:600; overflow-wrap:anywhere; margin-top:4px; }
+.admin-gate { max-width:460px; margin:8vh auto; padding:28px; border:1px solid var(--border); border-radius:8px; background:var(--card); display:flex; flex-direction:column; gap:16px; }
+.admin-gate img { width:200px; height:200px; align-self:center; background:#fff; border-radius:6px; }
+.admin-gate code { font-size:13px; overflow-wrap:anywhere; }
+.org-pick { max-height:220px; overflow:auto; border:1px solid var(--border); border-radius:6px; padding:8px; display:flex; flex-direction:column; gap:6px; }
+@media(max-width:700px) { .admin-body { padding:16px 12px; }.admin-header { padding:12px; }.admin-tabs { padding:8px 8px; } }

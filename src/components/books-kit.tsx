@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useFormErrors } from "@/hooks/use-form-errors";
 import { readBooksAdvanced, runBooksAdvanced } from "@/lib/books-advanced.functions";
+import { logSystemEvent } from "@/lib/admin.functions";
 import type { AdvancedAction, AdvancedView, Row } from "@/lib/books-advanced";
 import { PostingConfirm, type ConfirmRow } from "./posting-confirm";
 import { CardTables, Pager } from "./books-list";
@@ -26,11 +27,18 @@ export function useBooksView(scope: Scope, view: AdvancedView, params: Record<st
 /** Runs a Books action, then refreshes every Books figure on screen. */
 export function useBooksAction(scope: Scope) {
   const run = useServerFn(runBooksAdvanced);
+  const report = useServerFn(logSystemEvent);
   const client = useQueryClient();
   return async (action: AdvancedAction, payload: Record<string, unknown>) => {
-    const result = await run({ data: { ...scope, action, payload } });
-    await client.invalidateQueries({ queryKey: booksRoot(scope) });
-    return result;
+    try {
+      const result = await run({ data: { ...scope, action, payload } });
+      await client.invalidateQueries({ queryKey: booksRoot(scope) });
+      return result;
+    } catch (cause) {
+      // Tells the operations team an action failed: the action name and reason only, never what was typed.
+      void report({ data: { kind: "failed_action", organisationId: scope.organisationId, message: cause instanceof Error ? cause.message : "Action failed", where: `books:${action}` } }).catch(() => undefined);
+      throw cause;
+    }
   };
 }
 

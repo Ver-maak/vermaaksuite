@@ -11,6 +11,7 @@ import { kycOptions } from '@/lib/team.queries'
 import { emptyKyc, kycSchema, type KycDetails } from '@/lib/kyc'
 import { saveKyc } from '@/lib/kyc.functions'
 import { useFormErrors } from '@/hooks/use-form-errors'
+import { KycReviewStatus } from './workspace-notices'
 
 export function KycPanel({ organisationId, organisationName }: { organisationId: string; organisationName: string }) {
   const { data } = useSuspenseQuery(kycOptions(organisationId))
@@ -36,7 +37,7 @@ export function KycPanel({ organisationId, organisationName }: { organisationId:
     catch (cause) { fe.fail(cause, 'Unable to save details') }
     finally { setBusy(false) }
   }
-  return <><div className="kyc-status"><FileCheck2 size={22}/><div><strong>{data?.declaration_status === 'self_declared' ? 'Self-declared' : 'Draft organisation details'}</strong><p>Not independently verified{data?.declared_at ? ` · Declared ${new Date(data.declared_at).toLocaleDateString('en-GB')}` : ''}</p></div><span className="neutral-tag">KYC</span></div>
+  return <><KycReviewStatus organisationId={organisationId}/><div className="kyc-status"><FileCheck2 size={22}/><div><strong>{data?.declaration_status === 'self_declared' ? 'Self-declared' : 'Draft organisation details'}</strong><p>Not independently verified{data?.declared_at ? ` · Declared ${new Date(data.declared_at).toLocaleDateString('en-GB')}` : ''}</p></div><span className="neutral-tag">KYC</span></div>
     <form className="platform-form kyc-form" noValidate onSubmit={e => { e.preventDefault(); void submit(false) }}>
       <fieldset><legend>Business identity</legend><div className="kyc-grid">{field('legal_name', 'Registered / legal name')}{field('trading_name', 'Trading name (optional)')}<label>Business type<select aria-label="Business type" {...fe.field("details.business_type")} name="business_type" value={form.business_type} onChange={e => { setAttested(false); setForm({ ...form, business_type: e.target.value }) }}><option value="">Select business type</option>{['Limited company', 'Sole proprietor', 'Partnership', 'Non-governmental organisation', 'Public institution', 'Other'].map(type => <option key={type}>{type}</option>)}</select>{fe.error("details.business_type")}</label>{field('incorporation_date', 'Incorporation date (optional)', 'date')}{field('registration_number', 'Business registration number (if registered)')}{field('tax_id', 'Tax identification number (if applicable)')}</div></fieldset>
       <fieldset><legend>Registered address</legend><label>Street / physical address<Textarea {...fe.field("details.registered_address")} name="registered_address" maxLength={500} value={form.registered_address} onChange={e => { setAttested(false); setForm({ ...form, registered_address: e.target.value }) }}/>{fe.error("details.registered_address")}</label><div className="kyc-grid">{field('city', 'City / district')}{field('country', 'Country')}</div></fieldset>

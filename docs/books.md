@@ -59,3 +59,37 @@ Credit/debit notes, customer and supplier advances, refunds, recurring documents
 
 ### Accountant review
 A qualified accountant should review financial year/calendar choices; invoice and bill account mappings; VAT registration, eligibility of input VAT, effective rates and rounding; credit/reversal treatment; opening entries and unpaid invoice/bill migration; direct cash-flow classifications; as-of ageing and statement balances; and legal invoice/receipt content. No EFRIS certification, statutory compliance or withholding-tax support is claimed.
+
+## Phase 4: complete accounting (24 Dec 2026)
+- Settlements: every amount that reduces an invoice or bill (payment, credit, advance, withholding tax, reversal) is one dated row in `document_settlements`. Receivable and payable ageing read these rows, so "who owes what" on any date agrees with the ledger. Payments recorded through the earlier functions are added by triggers.
+- Credit notes debit income (and output VAT) and credit Accounts Receivable. Supplier credits debit Accounts Payable and credit the expense (and input VAT). Applying either changes only how much of the document is settled.
+- Customer advances debit the money account and credit a "Customer advances" liability; applying one debits that liability and credits Accounts Receivable. Supplier advances mirror this through a "Supplier advances" asset. Refunds reverse the unused part against the money account.
+- One receipt or payment can be shared across several invoices or bills of the same party in a single journal.
+- Reversals of bills, receipts, payments, expenses, manual journals and unused credits add a mirrored journal dated today, linked in `journal_reversals`; an entry can be reversed once. The original is never edited.
+- Manual journals are drafts until finalised; they cannot touch Accounts Receivable or Payable.
+- Approval limits per legal entity for supplier bills, supplier payments and manual journals. At or above a limit, finalising needs an approved request; an option stops people approving their own requests.
+- Quotations do not affect accounts and convert to a draft invoice. Repeating invoices and bills create drafts when someone who manages Books opens it on or after the next date (no background job).
+- Quick expenses debit an expense account and credit a money account. Files are stored privately; reading needs Books view permission in that organisation.
+- Months are closed and reopened with the "close months" permission, a reason and a permanent record.
+- Bank statements: match suggestions within 7 days for the same account and amount, and "Create" for a line not yet in Books (not for customer or supplier payments).
+- Withholding tax: by a customer debits "Withholding tax receivable" and credits Accounts Receivable; from a supplier debits Accounts Payable and credits "Withholding tax payable".
+- Budgets per financial year and account against actuals; optional branch, department and project tags on any entry with a tagged profit view.
+- Reports: click an account to see its ledger entries, open an entry to see its source, compare with the previous period, and export CSV, Excel or PDF.
+
+### Not built
+- Multi-currency (rates, realised and unrealised gains and losses). Documents are in the legal entity's own currency.
+- A separate demo organisation with sample data.
+- Email delivery of invoices and reminders (waits on a verified sender domain). Reminders open WhatsApp.
+- Plan limits are recorded by staff but not enforced automatically.
+
+### For a qualified accountant to review before relying on these figures
+1. VAT: the summary is output VAT minus input VAT from finalised entries by entry date. Confirm the return basis (invoice or cash), which purchases qualify for input VAT, treatment of exempt and zero-rated supplies, and that credit notes reduce VAT in the right period.
+2. Withholding tax: rates are typed in by the user (6% is only the prefilled value). Confirm which payments are subject to it, the correct rates, and how the credit is claimed.
+3. Credit notes and supplier credits use one account and one VAT rate per document; confirm this is adequate, and whether credit notes need their own number sequence for the tax authority.
+4. Advances: confirm whether VAT is due when an advance is received (it is not posted here).
+5. Reversals are dated on the day they are made, not the original date; confirm this is acceptable for closed months and year-end.
+6. Opening balances and manual journals cannot post to Accounts Receivable, Accounts Payable or VAT control accounts; confirm the process for bringing in unpaid invoices and bills.
+7. Cash flow shows payments for assets as investing only when recorded on a single-bill payment; shared payments, advances, refunds and expenses are shown as operating. Financing is always zero.
+8. Retained earnings are shown as accumulated earnings; there is no year-end closing entry.
+9. Budgets are yearly totals without monthly phasing.
+10. Invoice and receipt layouts, numbering and the absence of EFRIS fiscalisation must be checked against Uganda Revenue Authority requirements.

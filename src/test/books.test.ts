@@ -136,6 +136,8 @@ describe("Books controls", () => {
       "books.view",
       "books.manage",
       "books.post",
+      "books.approve",
+      "books.close",
     ]);
   });
 });

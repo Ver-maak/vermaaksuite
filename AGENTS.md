@@ -44,3 +44,6 @@ use the editor.
 - Keep each member's dashboard application list in its own per-user table, changed only through database functions; what a member sees must not alter what the organisation or other members can use.
 - Gate every application permission in the database on the organisation having activated the app and the member having added it, with role-only checks kept separate for granting roles; an app must be unusable through any path until both hold.
 - Keep notifications, support requests and dashboard preferences private to their own user and written only through database functions or the member's own profile; one member's view must never expose another's.
+- Record every amount that settles an invoice or bill as a dated settlement row and post new journals only through the shared journal helper; ageing, statements and the ledger must always agree.
+- Keep Vermaak staff roles, permissions and audit in their own tables and functions, requiring a second sign-in factor and never reusing customer roles; no customer path may grant or reach staff access.
+- Give staff no direct read of customer financial records; only an owner-approved, time-limited, logged, read-only function may show them, and no staff function may post or edit accounts.

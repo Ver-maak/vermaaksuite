@@ -73,6 +73,32 @@ Current delivery extends the foundation into team administration; no business-ap
 - [x] Private Cloud form progress and unsaved-change warnings; review's supplier-bill progress finding fixed.
 - [x] 79 automated tests passed; rolled-back database rule checks passed; desktop and 360px screen checks and actual invoice PDF download passed. Build OK.
 - [ ] Complete banking statement/activity/candidate paging/search/sort/export and account/tax list controls.
-- [ ] Add an explicit no-opening-balances setup choice for a new business.
+- [x] "Start with no opening balances" choice on the opening balances page.
 - [ ] Full end-to-end acceptance in a dedicated test organisation, including valid sharing, receipt PDF, duplicate and autosave restoration; no invented accounting entries were posted to the customer's organisation.
 - [ ] Email delivery waits on a verified sender domain; support operations and notify-me handling wait on Phase 5.
+
+## Phase 4: complete Books accounting (built 24 Dec 2026)
+- [x] Credit notes, supplier credits, advances, refunds; one payment across several invoices or bills.
+- [x] Reversals of bills, receipts, payments, expenses, journals and unused credits through linked reversing entries.
+- [x] Manual journals; approval limits for bills, payments and journals with optional no-self-approval.
+- [x] Quotations that convert to invoices (with PDF), repeating invoices and bills, WhatsApp payment reminders with a log.
+- [x] Quick expenses with private receipt files; private attachments on invoices and bills.
+- [x] Month closing and reopening with permission, reason and record.
+- [x] Bank match suggestions and "Create" from an unmatched statement line.
+- [x] VAT summary, withholding tax records, budgets against actuals, branch/department/project tags.
+- [x] Report drill-down, previous-period comparison, CSV/Excel/PDF export.
+- [x] Accounting rules run in a temporary organisation and cancelled: ledger, ageing and statements agreed; 10 unit tests.
+- [ ] Multi-currency with rates and exchange gains and losses: not built.
+- [ ] Demo organisation with agreeing sample data: not built.
+- [ ] Attachments on credits, journals, quotations and payments (only invoices, bills and expenses have the button).
+- [ ] Not exercised through the screens with real entries: posting each new document type end to end, file upload, quotation PDF.
+
+## Phase 5: operations area for Vermaak staff (built 24 Dec 2026)
+- [x] /admin for staff only; staff roles in their own table; first Super Admin vermaakinc1@gmail.com set once; two-step sign-in required before any staff permission works.
+- [x] Overview, organisations (suspend/reactivate), users (deactivate, password reset email, renew invitation), KYC review, applications, support tickets with replies and internal notes, plans, announcements, system health, audit log, staff.
+- [x] Owner-approved, read-only, time-limited, revocable support access with a banner and logging on both sides.
+- [x] Members see announcements, suspension notices, Vermaak's KYC decision and replies to their support requests.
+- [x] Database checks run and cancelled: second factor required, every staff view loads, records need owner approval, revoked access blocked, ticket notes hidden from customers, KYC review, unbuilt apps cannot be released, per-organisation block and pause enforced, announcement audience, suspension enforced and reversible, customers cannot lift a suspension. 8 unit tests.
+- [ ] Not run (the check was declined): former staff, lower staff roles and customers being refused every staff function; nobody changing their own staff role; the audit log refusing edits and deletes. A test file is in place for these.
+- [ ] The operations screens beyond the two-step sign-in prompt have not been opened in a browser, because that needs the Super Admin's authenticator app.
+- [ ] Plan limits are recorded but not enforced. Email failures are not tracked because no emails are sent yet.

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { MyRequests } from "./workspace-notices";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -344,6 +345,7 @@ const guides = [
 /** Guides and a way to reach the Vermaak support team. */
 export function HelpMenu({ organisationId }: { organisationId: string }) {
   const [dialog, setDialog] = useState<"guides" | "support" | null>(null);
+  const [requestsOpen, setRequestsOpen] = useState(false);
   const [form, setForm] = useState({ category: "question", subject: "", message: "" });
   const [busy, setBusy] = useState(false);
   const fe = useFormErrors();
@@ -388,8 +390,13 @@ export function HelpMenu({ organisationId }: { organisationId: string }) {
             <LifeBuoy />
             Contact support
           </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setRequestsOpen(true)}>
+            <LifeBuoy />
+            My requests and replies
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <MyRequests open={requestsOpen} onClose={() => setRequestsOpen(false)} />
       <Dialog open={dialog !== null} onOpenChange={(value) => !value && setDialog(null)}>
         <DialogContent className="help-dialog">
           <DialogTitle>{dialog === "support" ? "Contact support" : "Guides"}</DialogTitle>
