@@ -51,7 +51,11 @@ export function AuthScreen({ destination = '/workspace' }: { destination?: '/wor
   }
   async function social(provider: 'google' | 'microsoft') {
     setError(''); setBusy(true)
-    try { const result = await lovable.auth.signInWithOAuth(provider, { redirect_uri: destination === '/team' ? `${window.location.origin}/invite` : window.location.origin }); if (result.error) throw new Error(result.error.message); if (!result.redirected) await navigate({ to: destination }) } catch (cause) { setError(cause instanceof Error ? cause.message : 'Sign-in could not be completed.') } finally { setBusy(false) }
+    try {
+      // Google and Microsoft sign-in is served by Lovable hosting; elsewhere the address does not exist.
+      const probe = await fetch('/~oauth/initiate', { method: 'HEAD', redirect: 'manual' }).catch(() => null)
+      if (probe?.status === 404) throw new Error(`${provider === 'google' ? 'Google' : 'Microsoft'} sign-in is not available at this web address. Please sign in with your email and password instead.`)
+      const result = await lovable.auth.signInWithOAuth(provider, { redirect_uri: destination === '/team' ? `${window.location.origin}/invite` : window.location.origin }); if (result.error) throw new Error(result.error.message); if (!result.redirected) await navigate({ to: destination }) } catch (cause) { setError(cause instanceof Error ? cause.message : 'Sign-in could not be completed.') } finally { setBusy(false) }
   }
   return <main className="auth-page">
     <section className="auth-brand-panel">
