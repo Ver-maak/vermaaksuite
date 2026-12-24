@@ -19,7 +19,7 @@ All financial writes use authenticated, permission-checked PostgreSQL functions.
 Overview metrics, the trial balance and general ledger derive exclusively from posted journal lines. Draft documents are not actuals. The first release includes customer invoices, receipts, shared customers, chart of accounts, taxes, settings, trial balance and general ledger.
 
 ## Later increments
-Credit/debit notes, customer and supplier advances, refunds, recurring documents, opening-balance imports, manual and reversing journals, period closing, budgets, foreign currencies, withholding tax, payment scheduling and PDF/XLSX report exports remain separate increments. No visible placeholder represents these as complete.
+Credit/debit notes, customer and supplier advances, refunds, recurring documents, manual and reversing journals, period closing, budgets, foreign currencies, withholding tax, payment scheduling and PDF/XLSX report exports remain separate increments. No visible placeholder represents these as complete.
 
 ## Purchases, banking and essential reports
 - Supplier bills debit selected non-control expense/asset accounts and recoverable input VAT, and credit Accounts Payable. Supplier payments debit Accounts Payable and credit the selected money account. One payment settles one bill, partially or fully; overpayment and pre-bill payment dates are rejected.
@@ -37,5 +37,25 @@ Credit/debit notes, customer and supplier advances, refunds, recurring documents
 - Drafts: invoices and supplier bills carry an `idempotency_key`; creating again with the same key updates the draft, or returns the document once posted.
 - Dates: "today" is the organisation's time zone on screens (`dateToday`) and in the database (`books_today`).
 - Posting, payments, reversals, transfers, order approval and reconciliation ask for confirmation showing date, party and total.
-- No function in the public schema is executable by signed-out callers.
+- Tenant and financial functions are not executable by signed-out callers. Phase 3 adds one narrow exception: the secret-token customer invoice read, which returns one invoice only while its link is active.
 - Database rule tests: `src/test/books-phase1.database.test.ts` (needs `BOOKS_INTEGRATION_DATABASE_URL` and `BOOKS_TEST_USER_ID`; everything is rolled back).
+
+## Phase 3: daily work
+- Seven Books sections: Overview, Sales, Purchases, Banking, Accounting, Reports and Settings. Section, tab, entity, open invoice/bill, list filters/pages, report dates and banking account/statement are in the URL.
+- Readable text and phone menu drawer; tables become labelled cards and invoice lines stack without sideways scrolling.
+- Real setup checklist, business name/address/TIN/payment instructions and a small logo stored privately with Books settings.
+- Invoice preview, printing, invoice PDF and payment receipt PDF. Duplicating an invoice starts a new document with new dates and its copied lines, without changing the original.
+- Secret-token customer links expire in 1–90 days and can be revoked; only a hash is stored. The shared read returns only that invoice. Revocation, expiry, organisation suspension and Books deactivation block it. Customer views and WhatsApp handoffs are recorded; a WhatsApp handoff is not proof of delivery. Email sending stays disabled until a sender domain is verified.
+- Customer/supplier profiles, balances, documents and statements, editing/archiving/restoring, and inline creation in invoices and bills.
+- Reusable products/services and CSV/XLSX templates, column mapping, preview and row-level errors for parties, items and opening balances. Existing party names are skipped regardless of type; no existing customer records are overwritten.
+- Opening balances are a single balanced immutable entry per entity, require posting permission and an open period, and reject control accounts for receivables/payables/VAT. Unpaid invoices and bills must be entered separately to preserve agreement with statements and ageing.
+- Invoice, party, purchase and ledger lists are paged with search/filter/sort/export. Form progress is kept privately per signed-in member in Lovable Cloud and cleared on saving/finalising/discarding; leaving warns about unsaved changes.
+
+### Phase 3 remaining acceptance work
+- Banking statement/activity/matching lists still have the prior display limits (100 statements, 1,000 activity/candidate lines); full search/sort/paging/export for these lists remains unfinished. Reports are aggregate and are not cut off by these limits.
+- Account/tax lists do not yet have the complete filter/sort/export controls.
+- End-to-end checks of duplicate invoice, receipt PDF, valid customer sharing and autosave restoration through the screens remain to be done in a dedicated test organisation. These must not be tested by posting made-up documents into the customer's live organisation.
+- The opening-balances setup step remains incomplete for a genuinely new business with no opening balances; a safe explicit “no balances to bring forward” choice remains to be added.
+
+### Accountant review
+A qualified accountant should review financial year/calendar choices; invoice and bill account mappings; VAT registration, eligibility of input VAT, effective rates and rounding; credit/reversal treatment; opening entries and unpaid invoice/bill migration; direct cash-flow classifications; as-of ageing and statement balances; and legal invoice/receipt content. No EFRIS certification, statutory compliance or withholding-tax support is claimed.

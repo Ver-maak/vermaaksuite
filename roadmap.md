@@ -59,3 +59,20 @@ Current delivery extends the foundation into team administration; no business-ap
 - [x] 61 unit tests pass; activation, permission and privacy rules verified in a rolled-back database run; screens checked signed-in at desktop and 360px.
 - [ ] "Notify me" interest and support messages are stored but nobody at Vermaak can read them until the Phase 5 admin area exists.
 - [ ] Email notifications are not sent (no sender domain); notifications are in-app only.
+
+## Phase 3: Books daily work (substantial delivery; acceptance not yet complete)
+- [x] Seven-section navigation; section, tab, filters, dates and open records in the address.
+- [x] Readable sizes, touch targets, phone menu drawer, labelled table cards and stacked invoice lines.
+- [x] Plain language and short accounting explanations; real guided setup checklist.
+- [x] Business details/logo, invoice preview/print/PDF/duplicate, payment receipt PDFs.
+- [x] Secure revocable expiring customer links, WhatsApp handoff, sent/view history; email explicitly disabled.
+- [x] Customer/supplier editing/archiving/profiles/statements, and inline creation within invoices and bills.
+- [x] Reusable products/services and CSV/XLSX imports with template, mapping, preview and row errors.
+- [x] Balanced one-time opening entries; permission and period checks; control accounts rejected.
+- [x] Invoice, customer/supplier, purchase and ledger search/filter/sort/paging/export.
+- [x] Private Cloud form progress and unsaved-change warnings; review's supplier-bill progress finding fixed.
+- [x] 79 automated tests passed; rolled-back database rule checks passed; desktop and 360px screen checks and actual invoice PDF download passed. Build OK.
+- [ ] Complete banking statement/activity/candidate paging/search/sort/export and account/tax list controls.
+- [ ] Add an explicit no-opening-balances setup choice for a new business.
+- [ ] Full end-to-end acceptance in a dedicated test organisation, including valid sharing, receipt PDF, duplicate and autosave restoration; no invented accounting entries were posted to the customer's organisation.
+- [ ] Email delivery waits on a verified sender domain; support operations and notify-me handling wait on Phase 5.
