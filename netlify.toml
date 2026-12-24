@@ -1,0 +1,8 @@
+# Settings for hosting this app on Netlify.
+# The build detects Netlify and produces the pages in dist/ and the server in .netlify/.
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
