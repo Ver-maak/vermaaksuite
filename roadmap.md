@@ -3,7 +3,7 @@
 ## Netlify sign-in and additional admins
 - [x] Confirmed existing staff approval accepts verified accounts from any email domain; clarified the staff screen and added email-domain regression coverage.
 - [ ] Additional Super Admin assignments — left open at the user's request; no new accounts assigned. Any email domain remains eligible through existing Super Admin approval.
-- [ ] Google/Microsoft sign-in on Netlify — no supported external-hosting broker configuration verified; waiting for the user's hosting choice. Existing email sign-in retained.
+- [x] Hosting choice confirmed: keep Netlify with existing email/password sign-in for now; Google/Microsoft sign-in there remains unverified and deferred.
 
 - [x] Apply supplied Vermaak logo and matching favicon; verified desktop/mobile display and outlined next foundation steps.
 
