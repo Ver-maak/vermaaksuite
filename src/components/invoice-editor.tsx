@@ -864,7 +864,7 @@ function InvoiceForm({
           <DialogContent className="invoice-dialog">
             <DialogTitle>Invoice preview</DialogTitle>
             <DialogDescription>This is how your customer will see it once it is finalised.</DialogDescription>
-            {preview && <InvoicePaper document={draftDocument()} />}
+            {preview && <><div className="invoice-toolbar"><InvoiceOutput document={draftDocument()} /></div><InvoicePaper document={draftDocument()} /></>}
           </DialogContent>
         </Dialog>
         <AlertDialog open={leaving} onOpenChange={setLeaving}>

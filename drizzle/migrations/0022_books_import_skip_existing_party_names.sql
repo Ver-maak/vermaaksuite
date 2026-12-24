@@ -1,0 +1,1 @@
+DO $$ DECLARE f text; BEGIN SELECT pg_get_functiondef(oid) INTO f FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname='import_business_parties'; EXECUTE replace(f,' AND b.kind IN(p_kind,''both'')',''); END $$;

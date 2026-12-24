@@ -155,6 +155,13 @@
       "when": 1798013572064,
       "tag": "0021_books_paged_purchase_lists",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798072767521,
+      "tag": "0022_books_import_skip_existing_party_names",
+      "breakpoints": true
     }
   ]
 }

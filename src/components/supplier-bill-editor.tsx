@@ -190,6 +190,7 @@ export function SupplierBillEditor({
         try {
           id = await persist(valid);
           if (!id) throw new Error("The bill could not be saved");
+          autosave.clear(valid);
           await execute({ organisationId, legalEntityId, action: "postBill", id });
           onClose();
         } catch (cause) {
