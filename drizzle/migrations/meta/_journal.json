@@ -197,6 +197,13 @@
       "when": 1798075417440,
       "tag": "0027_phase5_staff_tools",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798075617459,
+      "tag": "0028_tighten_table_privileges_phase4_phase5",
+      "breakpoints": true
     }
   ]
 }
