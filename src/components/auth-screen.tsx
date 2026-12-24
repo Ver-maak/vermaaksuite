@@ -57,6 +57,7 @@ export function AuthScreen({ destination = '/workspace' }: { destination?: '/wor
     <section className="auth-brand-panel">
       <Brand />
       <div className="auth-brand-content"><span className="eyebrow">THE VERMAAK WORKSPACE</span><h1>Vermaak<br />Enterprise Cloud<span className="brand-dot">.</span></h1><p>Your people. Your business.<br />One connected workspace.</p>
+        <div className="auth-app-information"><p>Books is available. Other applications are coming soon.</p><ul aria-label="Vermaak applications">{apps.map(({ icon: Icon, name: label }) => <li key={label}><Icon aria-hidden="true" /><span>{label}</span><small>{label === 'Books' ? 'Available' : 'Coming soon'}</small></li>)}</ul></div>
         <div className="connection-art" aria-hidden="true"><div className="connection-line"/><div className="connection-core"><Brand compact /></div><div className="app-orbit">{apps.map(({ icon: Icon, name: label }) => <div key={label}><Icon /><span>{label}</span></div>)}</div></div>
       </div>
       <div className="auth-brand-footer"><ShieldCheck size={18}/><span>Built for business. Designed for trust.</span></div>

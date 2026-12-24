@@ -1,7 +1,9 @@
 # Settings for hosting this app on Netlify.
 # The build detects Netlify and produces the pages in dist/ and the server in .netlify/.
 [build]
-  command = "npm run build"
+  # Bundle the official logo into the deploy: Netlify does not provide Lovable's asset proxy.
+  # Fail the deploy rather than silently publish a missing logo.
+  command = "npm run build && mkdir -p dist/__l5e/assets-v1/10309bc9-75d4-414c-b365-fd182a4486ba && curl --fail --location --retry 3 https://id-preview--129e5564-3127-4dce-a4ec-bdcd90b1a987.lovable.app/__l5e/assets-v1/10309bc9-75d4-414c-b365-fd182a4486ba/vermaak-logo.png --output dist/__l5e/assets-v1/10309bc9-75d4-414c-b365-fd182a4486ba/vermaak-logo.png"
   publish = "dist"
 
 [build.environment]
