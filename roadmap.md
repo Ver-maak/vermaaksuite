@@ -1,6 +1,7 @@
 # Vermaak development roadmap
 
 ## Netlify sign-in and additional admins
+- [x] Return to /admin after sign-in while keeping managed authentication, staff approval and two-step checks; 14 focused tests pass. Browser verified signed-out redirect/reload, resumed approved-staff session returning to /admin, signed-in refresh and ordinary sign-in. Netlify redeploy and actual password submission remain unverified.
 - [x] Confirmed existing staff approval accepts verified accounts from any email domain; clarified the staff screen and added email-domain regression coverage.
 - [ ] Additional Super Admin assignments — left open at the user's request; no new accounts assigned. Any email domain remains eligible through existing Super Admin approval.
 - [x] Hosting choice confirmed: keep Netlify with existing email/password sign-in for now; Google/Microsoft sign-in there remains unverified and deferred.
